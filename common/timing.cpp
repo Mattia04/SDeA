@@ -46,7 +46,7 @@ namespace common
 		return std::chrono::duration<double>(total_).count();
 	}
 
-	double StopWatch::elapsed_stddev() const
+	double StopWatch::get_stddev() const
 	{
 		if (n_intervals_ < 2) return 0.;
 

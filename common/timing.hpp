@@ -94,7 +94,7 @@ namespace common
 		 *
 		 * @return The mean elapsed time in seconds as a double precision value.
 		 */
-		[[nodiscard]] double elapsed_average() const {return mean_;};
+		[[nodiscard]] double get_average() const {return mean_;};
 		/**
 		 * @brief Retrieves the standard deviation of the elapsed time intervals.
 		 *
@@ -105,7 +105,7 @@ namespace common
 		 *
 		 * @return The standard deviation of the elapsed time intervals.
 		 */
-		[[nodiscard]] double elapsed_stddev() const;
+		[[nodiscard]] double get_stddev() const;
 
 	private:
 		using clock = std::chrono::steady_clock;

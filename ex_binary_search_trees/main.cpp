@@ -3,6 +3,17 @@
 
 using namespace std;
 
+template <typename T>
+class BinarySearchTree
+{
+	public:
+	BinarySearchTree() = default;
+
+	void insert(T x);
+	void remove(T x);
+	T search(T x);
+};
+
 int main()
 {
 	common::StopWatch sw;
@@ -13,8 +24,8 @@ int main()
 		sw.stop();
 	}
 
-	cout << sw.elapsed_average() << endl;
-	cout << sw.elapsed_stddev() << endl;
+	cout << sw.get_average() << endl;
+	cout << sw.get_stddev() << endl;
 
 	return 0;
 }
