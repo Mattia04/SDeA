@@ -3,6 +3,8 @@
 //
 #include <common/timing.hpp>
 
+#include <cmath>
+
 namespace common
 {
 	void StopWatch::start() noexcept
@@ -19,10 +21,11 @@ namespace common
 		running_ = false;
 
 		const auto end = clock::now();
-		total_ += end - start_;
+		const auto interval = end - start_;
+		total_ += interval;
 		++n_intervals_;
 
-		update_stats(std::chrono::duration<double>(total_).count());
+		update_stats(std::chrono::duration<double>(interval).count());
 	}
 
 	void StopWatch::reset() noexcept
@@ -30,6 +33,8 @@ namespace common
 		total_ = clock::duration::zero();
 		n_intervals_ = 0;
 		running_ = false;
+		mean_ = 0.0;
+		stddev_ = 0.0;
 	}
 
 	double StopWatch::elapsed_now() const
@@ -50,7 +55,7 @@ namespace common
 	{
 		if (n_intervals_ < 2) return 0.;
 
-		return stddev_ / static_cast<double>(n_intervals_ - 1);
+		return std::sqrt(stddev_ / static_cast<double>(n_intervals_ - 1));
 	}
 
 	void StopWatch::update_stats(const double &x) noexcept
