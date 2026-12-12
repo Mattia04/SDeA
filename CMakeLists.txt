@@ -11,3 +11,5 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 add_subdirectory(common)
 add_subdirectory(ex_binary_search_trees)
+
+add_subdirectory(project_tensor_network)

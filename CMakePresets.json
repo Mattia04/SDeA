@@ -1,0 +1,70 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "tn-dev",
+      "displayName": "Tensor network: dev (checks, sanitizers, tests)",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "TN_BUILD_MODE": "dev"
+      }
+    },
+    {
+      "name": "tn-profile",
+      "displayName": "Tensor network: profile (sim speed + timers)",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TN_BUILD_MODE": "profile"
+      }
+    },
+    {
+      "name": "tn-sim",
+      "displayName": "Tensor network: sim (full speed, silent)",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "TN_BUILD_MODE": "sim"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "tn-dev",
+      "configurePreset": "tn-dev",
+      "targets": [
+        "tn_sim",
+        "tn_tests"
+      ]
+    },
+    {
+      "name": "tn-profile",
+      "configurePreset": "tn-profile",
+      "targets": [
+        "tn_sim"
+      ]
+    },
+    {
+      "name": "tn-sim",
+      "configurePreset": "tn-sim",
+      "targets": [
+        "tn_sim"
+      ]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "tn-dev",
+      "configurePreset": "tn-dev",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "include": {
+          "name": "^test_"
+        }
+      }
+    }
+  ]
+}

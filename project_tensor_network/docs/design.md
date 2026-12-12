@@ -334,6 +334,21 @@ Rule: no optimisation is merged without a before/after profiling report.
 
 Milestones 1–7 are the complete project on the laptop alone; 8–10 extend it.
 
+## 8b. Who writes what
+The tensor network engine is written **by Mattia, line by line**, with Claude guiding: Claude explains
+the concept, proposes the interface and the tests, gives suggestions, and reviews; Mattia writes the
+implementation (and may change the proposed interface). Claude never writes this code for him.
+
+| Written by Mattia (guided) | Written by Claude |
+|---|---|
+| `core/`: IndexSet, network, cost model, ContractionTree | build system, presets, `TN_ASSERT`, timers/counters infrastructure |
+| ordering algorithms (naive, random, chain DP, greedy, min-fill, bisection, local improvement) | tests for Mattia's code (written first, explained, so they define "done") |
+| Tensor, permute, GEMM, TTGT contraction, arena, executor, slicing | workload generators and reference solvers (exact Ising formulas, Grover formula, state vector) |
+| backends (threads, Metal, CUDA) | benchmarks, profiling report, machine calibration, plots |
+
+Per piece of engine code, the loop is: Claude explains the idea and its cost → proposes header +
+tests → Mattia implements → tests + profile → Claude reviews and suggests improvements → Mattia revises.
+
 ## 9. Left to the builder
 - Exact blocking sizes for GEMM/permute (tune by measurement).
 - Thread count and work-splitting granularity (tune by measurement).
