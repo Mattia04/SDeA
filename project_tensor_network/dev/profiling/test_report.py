@@ -35,6 +35,11 @@ def hotspots_cover_80_percent():
     assert report.hotspots(rows, 0.80) == ["gemm", "plan"]  # 60 % + 25 % = 85 %
 
 
+def hotspots_include_ties():
+    """alloc and execute both take 600 ms: a tie with the last hotspot is a hotspot too."""
+    assert report.hotspots(dummy, 0.80) == ["gemm", "permute", "alloc", "execute"]
+
+
 def rules_fired(rows_):
     return {(f.rule, f.scope) for f in report.feedback(rows_)}
 
@@ -102,7 +107,7 @@ def missing_csv():
 
 if __name__ == "__main__":
     for test in (shares_sum_to_100, shares_ranked, hotspots_cover_80_percent,
-                 feedback_permute_share, feedback_fine_grained_scope, feedback_variability,
+                 hotspots_include_ties, feedback_permute_share, feedback_fine_grained_scope, feedback_variability,
                  feedback_quiet_on_healthy_profile, writes_outputs, writes_pdf, empty_csv, missing_csv):
         test()
         print(f"ok  {test.__name__}")

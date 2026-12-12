@@ -97,13 +97,15 @@ def self_shares(rows: list[dict]) -> list[tuple[str, float]]:
 
 
 def hotspots(rows: list[dict], cumulative: float) -> list[str]:
-    """Smallest prefix of the ranked scopes whose shares reach `cumulative`."""
-    result, reached = [], 0.0
+    """Smallest prefix of the ranked scopes whose shares reach `cumulative`, plus any scope tied with
+    the last one (equal self time), so the choice never depends on alphabetical order."""
+    result, reached, last = [], 0.0, None
     for name, share in self_shares(rows):
-        if reached >= cumulative - 1e-12:
+        if reached >= cumulative - 1e-12 and not (last is not None and abs(share - last) <= 1e-12):
             break
         result.append(name)
         reached += share
+        last = share
     return result
 
 
@@ -122,8 +124,8 @@ def feedback(rows: list[dict]) -> list[Finding]:
     top, top_share = self_shares(rows)[0]
     if top_share > t["dominant_share"]:
         out.append(Finding("dominant", top, "info", f"{top} is the biggest lever",
-                           f"{top} alone takes {_pct(top_share)} of the time: making it twice as fast saves "
-                           f"{_pct(top_share / 2)} of the whole run."))
+                           f"Making {top} twice as fast would cut the whole run by {_pct(top_share / 2)}, "
+                           "more than removing every scope outside the hotspots."))
 
     for r in rows:
         name, share, mean, n = r["scope"], shares[r["scope"]], r["mean_s"], r["count"]
@@ -218,9 +220,10 @@ def plot_per_call(rows: list[dict], out: Path) -> None:
     for i, r in enumerate(ranked):
         m, sd = r["mean_s"], r["stddev_s"]
         if sd > 0:
-            ax.plot([max(m - sd, m / 10), m + sd], [i, i], color=S.LTEAL, lw=3, alpha=0.55, solid_capstyle="round")
+            ax.plot([max(m - sd, m / 10), m + sd], [i, i], color=S.COPPER if m < limit else S.LTEAL, lw=3,
+                    alpha=0.45 if m < limit else 0.55, solid_capstyle="round")
         ax.plot([m], [i], "o", color=S.COPPER if m < limit else S.TEAL, ms=6.5)
-        ax.text(hi / 1.15, i, f"{r['count']:,} calls", va="center", ha="right", fontsize=7.5, color=S.MUTED)
+        ax.text(hi / 1.15, i, f"{r['count']:,} call{'s' if r['count'] != 1 else ''}", va="center", ha="right", fontsize=7.5, color=S.MUTED)
     ax.set_yticks(range(len(names)), names)
     ax.set_ylim(len(names) - 0.5, -0.9)
     ax.set_xlim(lo, hi)
@@ -273,8 +276,6 @@ def write_pdf(rows: list[dict], findings: list[Finding], source: Path, out_dir: 
 
     shares = dict(self_shares(rows))
     total = sum(max(r["self_s"], 0.0) for r in rows)
-    top = hotspots(rows, THRESHOLDS["hotspot_cumulative_share"])
-    by_name = {r["scope"]: r for r in rows}
     warnings = sum(f.severity == "warning" for f in findings)
 
     def chart(name, text):
@@ -291,7 +292,7 @@ def write_pdf(rows: list[dict], findings: list[Finding], source: Path, out_dir: 
         S.P(summary_sentence(rows), S.lead),
         S.stat_tiles([
             (S.fmt_seconds(total), "total measured time (sum of self times)"),
-            (_pct(shares[top[0]]), f"of the time in <b>{top[0]}</b>, the top hotspot"),
+            (f"{sum(r['count'] for r in rows):,}", "timed calls"),
             (f"{warnings} / {len(findings)}", "warnings / findings from the automatic checks"),
         ]),
         *S.section("Feedback", "What to look at"),
@@ -306,15 +307,8 @@ def write_pdf(rows: list[dict], findings: list[Finding], source: Path, out_dir: 
         story.append(S.P("No automatic check fired: no scope crosses a threshold.", S.body))
 
     story += [
-        figure_section("Time", "Time breakdown", "time_breakdown.png", "Self time per scope. Teal: hotspots "
-                       f"(together {_pct(sum(shares[n] for n in top))} of the time); stone: the rest."),
-        *S.section("Hotspots", "Ranked hotspots"),
-        S.data_table([["Rank", "Scope", "Self time", "Share", "Calls", "Mean per call"]] +
-                     [[str(k), n, S.fmt_seconds(by_name[n]["self_s"]), _pct(shares[n]),
-                       f"{by_name[n]['count']:,}", S.fmt_seconds(by_name[n]["mean_s"])]
-                      for k, n in enumerate(top, start=1)],
-                     [1.4 * cm, 4.4 * cm, 2.6 * cm, 2.2 * cm, 2.4 * cm, S.TEXT_W - 13.0 * cm],
-                     numeric_cols=(2, 3, 4, 5)),
+        figure_section("Time", "Time breakdown", "time_breakdown.png", "Self time per scope. Teal: the hotspots named "
+                       "in the summary; stone: the rest."),
         figure_section("Structure", "Own work and nested scopes", "call_structure.png",
                        "Total time per scope, split into the scope's own work (teal) and the time spent inside "
                        "the scopes nested in it (sand). Grey text: where the scope was called from."),
@@ -333,11 +327,11 @@ def write_pdf(rows: list[dict], findings: list[Finding], source: Path, out_dir: 
 
     run = source.resolve().name
     stamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
-    footer = f"Profiling report  ·  {run}  ·  generated {stamp}"
+    footer = f"Profiling report  ·  {run}"
 
     def first(canvas, doc):
         S.draw_header_band(canvas, "Tensor network engine  ·  profiling report", ["Where the time goes"],
-                           f"Run: {run}  ·  {len(rows)} timed scopes  ·  {S.fmt_seconds(total)} measured", stamp)
+                           f"Run: {run}  ·  {len(rows)} timed scopes", stamp)
         S.draw_footer(canvas, doc, footer)
 
     def later(canvas, doc):
