@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for report.py. Runnable as a plain script (CTest runs it in the dev build)."""
+
 import csv
 import shutil
 import subprocess
@@ -18,8 +19,9 @@ dummy = report.load_profile(DUMMY / "profile.csv")
 
 
 def run_report(directory: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(HERE / "report.py"), str(directory)],
-                          capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(HERE / "report.py"), str(directory)], capture_output=True, text=True
+    )
 
 
 def shares_sum_to_100():
@@ -36,7 +38,7 @@ def hotspots_cover_80_percent():
 
 
 def hotspots_include_ties():
-    """alloc and execute both take 600 ms: a tie with the last hotspot is a hotspot too."""
+    """Alloc and execute both take 600 ms: a tie with the last hotspot is a hotspot too."""
     assert report.hotspots(dummy, 0.80) == ["gemm", "permute", "alloc", "execute"]
 
 
@@ -45,7 +47,7 @@ def rules_fired(rows_):
 
 
 def feedback_permute_share():
-    """permute is 24 % of the dummy run, above the 20 % threshold."""
+    """Permute is 24 % of the dummy run, above the 20 % threshold."""
     assert ("permute_share", "permute") in rules_fired(dummy)
 
 
@@ -106,8 +108,19 @@ def missing_csv():
 
 
 if __name__ == "__main__":
-    for test in (shares_sum_to_100, shares_ranked, hotspots_cover_80_percent,
-                 hotspots_include_ties, feedback_permute_share, feedback_fine_grained_scope, feedback_variability,
-                 feedback_quiet_on_healthy_profile, writes_outputs, writes_pdf, empty_csv, missing_csv):
+    for test in (
+        shares_sum_to_100,
+        shares_ranked,
+        hotspots_cover_80_percent,
+        hotspots_include_ties,
+        feedback_permute_share,
+        feedback_fine_grained_scope,
+        feedback_variability,
+        feedback_quiet_on_healthy_profile,
+        writes_outputs,
+        writes_pdf,
+        empty_csv,
+        missing_csv,
+    ):
         test()
         print(f"ok  {test.__name__}")

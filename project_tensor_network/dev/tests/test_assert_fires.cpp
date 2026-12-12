@@ -1,4 +1,6 @@
-// TN_ASSERT on a false condition must stop the program (checked by expect_abort.cmake).
+//
+// test_assert_fires.cpp: a false TN_ASSERT stops the program (checked by expect_abort.cmake).
+//
 #include "tn/assert.hpp"
 
 int main()

@@ -13,3 +13,36 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "clang-format>=23.1.5",
+    "ruff>=0.17.7",
+]
+
+# Python style: PEP 8, enforced by Ruff (see docs/style.md).
+[tool.ruff]
+line-length = 99
+target-version = "py312"
+extend-exclude = ["*.md"]  # Markdown documents are not code
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle (PEP 8)
+    "F",       # pyflakes
+    "I",       # import order
+    "N",       # PEP 8 naming
+    "UP",      # modern syntax
+    "B",       # likely bugs
+    "D",       # docstrings
+]
+ignore = [
+    "D105",  # magic methods
+    "D107",  # __init__
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"dev/profiling/test_report.py" = ["D103"]  # test names say what they check

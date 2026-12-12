@@ -1,3 +1,6 @@
+//
+// profile.cpp: the timer registry behind TN_PROFILE_SCOPE (compiled in the dev and profile builds).
+//
 #include "tn/profile.hpp"
 
 #include <algorithm>
@@ -15,7 +18,9 @@ namespace tn::profile
 
 	Entry& Registry::entry(std::string_view name)
 	{
-		TN_ASSERT(name.find_first_of(",\n") == std::string_view::npos, "scope names cannot contain ',' or newlines (CSV)");
+		TN_ASSERT(name.find_first_of(",\n") == std::string_view::npos,
+		          "scope names cannot contain ',' or newlines (CSV)");
+
 		auto it = entries_.find(name);
 		if (it == entries_.end())
 		{
@@ -33,46 +38,53 @@ namespace tn::profile
 
 	std::size_t Registry::count(std::string_view name) const
 	{
-		const Entry* e = find(name);
-		return e ? e->watch.count() : 0;
+		const Entry* entry = find(name);
+		return entry ? entry->watch.count() : 0;
 	}
 
 	double Registry::total_seconds(std::string_view name) const
 	{
-		const Entry* e = find(name);
-		return e ? e->watch.elapsed() : 0.0;
+		const Entry* entry = find(name);
+		return entry ? entry->watch.elapsed() : 0.0;
 	}
 
 	double Registry::self_seconds(std::string_view name) const
 	{
-		const Entry* e = find(name);
-		return e ? e->watch.elapsed() - e->child_seconds : 0.0;
+		const Entry* entry = find(name);
+		return entry ? entry->watch.elapsed() - entry->child_seconds : 0.0;
 	}
 
 	void Registry::reset()
 	{
-		for (auto& [name, e] : entries_)
+		for (auto& [name, entry] : entries_)
 		{
-			e.watch.reset();
-			e.child_seconds = 0.0;
+			entry.watch.reset();
+			entry.child_seconds = 0.0;
 		}
 	}
 
-	void Registry::push(Entry& e)
+	void Registry::push(Entry& entry)
 	{
 		if (active_.empty())
-			e.top_level = true;
-		else if (std::ranges::find(e.parents, active_.back()) == e.parents.end())
-			e.parents.push_back(active_.back());
-		active_.push_back(&e);
+		{
+			entry.top_level = true;
+		}
+		else if (std::ranges::find(entry.parents, active_.back()) == entry.parents.end())
+		{
+			entry.parents.push_back(active_.back());
+		}
+		active_.push_back(&entry);
 	}
 
 	void Registry::pop(double seconds)
 	{
 		TN_ASSERT(!active_.empty(), "profile scope stack underflow");
+
 		active_.pop_back();
 		if (!active_.empty())
+		{
 			active_.back()->child_seconds += seconds;
+		}
 	}
 
 	void Registry::write_csv(std::ostream& out) const
@@ -80,26 +92,38 @@ namespace tn::profile
 		const auto old_flags = out.flags();
 		const auto old_precision = out.precision();
 		out << std::setprecision(9);
+
 		out << "scope,parents,count,total_s,self_s,mean_s,stddev_s\n";
-		for (const auto& [name, e] : entries_)
+		for (const auto& [name, entry] : entries_)
 		{
 			std::vector<std::string_view> parents;
-			if (e.top_level) parents.emplace_back("(top)");
-			for (const Entry* p : e.parents) parents.emplace_back(p->name);
+			if (entry.top_level)
+			{
+				parents.emplace_back("(top)");
+			}
+			for (const Entry* parent : entry.parents)
+			{
+				parents.emplace_back(parent->name);
+			}
 			std::ranges::sort(parents);
+
 			out << name << ',';
-			for (std::size_t i = 0; i < parents.size(); ++i) out << (i ? "|" : "") << parents[i];
-			out << ','
-				<< e.watch.count() << ',' << e.watch.elapsed() << ','
-				<< e.watch.elapsed() - e.child_seconds << ','
-				<< e.watch.get_average() << ',' << e.watch.get_stddev() << '\n';
+			for (std::size_t i = 0; i < parents.size(); ++i)
+			{
+				out << (i > 0 ? "|" : "") << parents[i];
+			}
+			out << ',' << entry.watch.count() << ',' << entry.watch.elapsed() << ','
+			    << entry.watch.elapsed() - entry.child_seconds << ',' << entry.watch.get_average() << ','
+			    << entry.watch.get_stddev() << '\n';
 		}
+
 		out.flags(old_flags);
 		out.precision(old_precision);
 	}
 
-	ScopedTimer::ScopedTimer(Entry& e) noexcept : entry_(e)
+	ScopedTimer::ScopedTimer(Entry& entry) noexcept : entry_(entry)
 	{
+		// Only the outermost run of a scope times it (recursion would end the interval early).
 		if (entry_.depth++ == 0)
 		{
 			Registry::instance().push(entry_);
@@ -112,10 +136,10 @@ namespace tn::profile
 		if (--entry_.depth == 0)
 		{
 			// Measure the interval exactly as the stopwatch records it, so that
-			// parent self time = parent total - sum of children totals.
+			// parent self time = parent total - sum of the children's totals.
 			const double before = entry_.watch.elapsed();
 			entry_.watch.stop();
 			Registry::instance().pop(entry_.watch.elapsed() - before);
 		}
 	}
-}
+} // namespace tn::profile

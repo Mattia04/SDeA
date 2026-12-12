@@ -1,12 +1,12 @@
 //
-// TN_ASSERT(cond, msg): a correctness check that exists only in the dev build.
+// assert.hpp: TN_ASSERT, a correctness check that exists only in the dev build.
 //
-// - dev (TN_CHECKS defined): `cond` is evaluated exactly once; if it is false, the program prints
-//   "TN_ASSERT failed: <cond> - <msg> at <file>:<line>" to stderr and aborts.
-// - profile and sim: the macro expands to `((void)sizeof(cond))`. The condition is never
-//   evaluated, costs nothing at run time, and leaves no strings in the binary.
+// In the dev build (TN_CHECKS defined) the condition is evaluated exactly once; if it is false
+// the program prints "TN_ASSERT failed: <cond> - <msg> at <file>:<line>" to stderr and aborts.
+// In the profile and sim builds the condition is never evaluated, costs nothing and leaves no
+// strings in the binary.
 //
-// Rule: conditions must have no side effects, so removing them cannot change results.
+// Conditions must have no side effects, so removing them cannot change results.
 //
 #pragma once
 
@@ -17,18 +17,23 @@
 
 namespace tn::detail
 {
-	[[noreturn]] inline void assert_failed(const char* cond, const char* msg, const char* file, int line) noexcept
+	/**
+	 * @brief Reports a failed TN_ASSERT and aborts the program.
+	 */
+	[[noreturn]] inline void assert_failed(const char* condition, const char* message, const char* file,
+	                                       int line) noexcept
 	{
-		std::fprintf(stderr, "TN_ASSERT failed: %s - %s at %s:%d\n", cond, msg, file, line);
+		std::fprintf(stderr, "TN_ASSERT failed: %s - %s at %s:%d\n", condition, message, file, line);
 		std::abort();
 	}
-}
+} // namespace tn::detail
 
-#define TN_ASSERT(cond, msg) \
-	((cond) ? static_cast<void>(0) : ::tn::detail::assert_failed(#cond, msg, __FILE__, __LINE__))
+#define TN_ASSERT(condition, message)                                                                        \
+	((condition) ? static_cast<void>(0)                                                                      \
+	             : ::tn::detail::assert_failed(#condition, message, __FILE__, __LINE__))
 
 #else
 
-#define TN_ASSERT(cond, msg) static_cast<void>(sizeof(cond))
+#define TN_ASSERT(condition, message) static_cast<void>(sizeof(condition))
 
 #endif

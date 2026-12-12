@@ -1,5 +1,8 @@
-// Smoke test: the test suite only exists in the dev build.
+//
+// test_build_info.cpp: smoke test; the test suite only exists in the dev build.
+//
 #include <cassert>
+
 #include "tn/build_info.hpp"
 
 // assert() must be live in the dev build even when configured with a Release build type,

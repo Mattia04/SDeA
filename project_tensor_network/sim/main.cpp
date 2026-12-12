@@ -1,8 +1,10 @@
-// tn_sim: the simulation executable. Silent unless asked (see docs/design.md §4).
+//
+// main.cpp: tn_sim, the simulation executable. Silent unless asked (docs/design.md §4).
 //
 // Options:
 //   --version            print the build mode
 //   --profile-out <dir>  profile build only: write <dir>/profile.csv with the timers at exit
+//
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -35,7 +37,7 @@ namespace
 		return 0;
 	}
 #endif
-}
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -52,7 +54,8 @@ int main(int argc, char** argv)
 		{
 			if constexpr (!tn::profiling_enabled)
 			{
-				std::cerr << "tn_sim: --profile-out needs the profile build (this is " << tn::build_mode_name() << ")\n";
+				std::cerr << "tn_sim: --profile-out needs the profile build (this is "
+				          << tn::build_mode_name() << ")\n";
 				return 2;
 			}
 			profile_dir = argv[++i];
@@ -64,7 +67,10 @@ int main(int argc, char** argv)
 
 	const int status = run();
 #if defined(TN_PROFILE)
-	if (!profile_dir.empty() && write_profile(profile_dir) != 0) return 1;
+	if (!profile_dir.empty() && write_profile(profile_dir) != 0)
+	{
+		return 1;
+	}
 #endif
 	return status;
 }

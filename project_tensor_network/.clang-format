@@ -1,0 +1,39 @@
+# C++ layout for the tensor network project (see docs/style.md).
+# Matches the existing code in this repository (common/, ex_binary_search_trees/):
+# tabs, braces on their own line, indented namespaces.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++20
+UseTab: ForIndentation
+IndentWidth: 4
+TabWidth: 4
+ContinuationIndentWidth: 8
+ColumnLimit: 110
+BreakBeforeBraces: Allman
+NamespaceIndentation: All
+AccessModifierOffset: -4
+PointerAlignment: Left
+ReferenceAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AlwaysBreakTemplateDeclarations: Yes
+IndentPPDirectives: None
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<.*>'          # standard library
+    Priority: 1
+  - Regex: '^"common/'      # repository-wide helpers
+    Priority: 2
+  - Regex: '^"tn/'          # this project
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4
+SpaceAfterTemplateKeyword: true
+InsertBraces: true
+AlignTrailingComments: true
+AllowAllArgumentsOnNextLine: true
+BinPackParameters: true

@@ -1,29 +1,42 @@
-// Timers (TN_PROFILE_SCOPE): counts, recursion, self time, CSV export.
-// Built in dev with TN_PROFILE defined privately, so the dev suite can exercise them.
+//
+// test_profile.cpp: TN_PROFILE_SCOPE counts, recursion, self time and CSV export.
+//
+// Built in dev with TN_PROFILE defined for this target only, so the dev suite can exercise timers.
+//
 #include <cassert>
 #include <cmath>
 #include <sstream>
 #include <string>
+
 #include "common/timing.hpp"
+
 #include "tn/profile.hpp"
 
 using tn::profile::Registry;
 
 namespace
 {
-	void work() { TN_PROFILE_SCOPE("work"); }
+	void work()
+	{
+		TN_PROFILE_SCOPE("work");
+	}
 
 	void recurse(int depth)
 	{
 		TN_PROFILE_SCOPE("recurse");
-		if (depth > 0) recurse(depth - 1);
+		if (depth > 0)
+		{
+			recurse(depth - 1);
+		}
 	}
 
 	void spin(double seconds)
 	{
 		common::StopWatch w;
 		w.start();
-		while (w.elapsed_now() < seconds) {}
+		while (w.elapsed_now() < seconds)
+		{
+		}
 	}
 
 	void test_counts()
@@ -58,7 +71,8 @@ namespace
 		}
 		const auto& r = Registry::instance();
 		assert(r.self_seconds("inner") == r.total_seconds("inner"));
-		assert(std::abs(r.self_seconds("outer") - (r.total_seconds("outer") - r.total_seconds("inner"))) < 1e-9);
+		assert(std::abs(r.self_seconds("outer") - (r.total_seconds("outer") - r.total_seconds("inner"))) <
+		       1e-9);
 		assert(r.self_seconds("outer") < r.self_seconds("inner"));
 		assert(r.self_seconds("inner") >= 0.010);
 	}
@@ -99,17 +113,24 @@ namespace
 		assert(s.find("\nouter,(top),1,") != std::string::npos);
 	}
 
-	void callee() { TN_PROFILE_SCOPE("callee"); }
-	void caller() { TN_PROFILE_SCOPE("caller"); callee(); }
+	void callee()
+	{
+		TN_PROFILE_SCOPE("callee");
+	}
+	void caller()
+	{
+		TN_PROFILE_SCOPE("caller");
+		callee();
+	}
 
 	// A scope reached from several places lists every parent; no single-parent cycle.
 	void test_parents_all_recorded()
 	{
 		Registry::instance().reset();
-		caller();                       // callee under caller; caller at top level
+		caller(); // callee under caller; caller at top level
 		{
 			TN_PROFILE_SCOPE("top");
-			callee();                   // callee under top
+			callee(); // callee under top
 		}
 		std::ostringstream out;
 		Registry::instance().write_csv(out);
@@ -117,7 +138,7 @@ namespace
 		assert(s.find("\ncallee,caller|top,2,") != std::string::npos);
 		assert(s.find("\ncaller,(top),1,") != std::string::npos);
 	}
-}
+} // namespace
 
 int main()
 {

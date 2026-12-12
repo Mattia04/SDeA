@@ -1,5 +1,8 @@
-// TN_ASSERT in the dev build: the condition is evaluated exactly once.
+//
+// test_assert.cpp: TN_ASSERT in the dev build evaluates its condition exactly once.
+//
 #include <cassert>
+
 #include "tn/assert.hpp"
 
 int main()

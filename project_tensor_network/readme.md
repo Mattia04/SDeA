@@ -67,6 +67,18 @@ uv run python dev/profiling/report.py dev/profiling/fixtures/dummy_run   # write
 
 All generated documents share one visual style, defined in `dev/style/tn_style.py`.
 
+## Coding style
+
+One convention per language, written down in [docs/style.md](docs/style.md) and enforced by
+tools: `.clang-format` for C++ (the style already used in this repository) and Ruff for Python
+(PEP 8). Before committing:
+
+```sh
+cd project_tensor_network
+uv run clang-format -i $(git ls-files '*.cpp' '*.hpp')
+uv run ruff format . && uv run ruff check .
+```
+
 ## Layout
 
 ```

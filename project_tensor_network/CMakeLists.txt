@@ -1,15 +1,21 @@
-# Tensor network contraction engine. Design: docs/design.md
+# Tensor network contraction engine. Design: docs/design.md, style: docs/style.md.
 #
 # TN_BUILD_MODE selects one of three builds of the same core:
-#   dev     correctness: TN_CHECKS (TN_ASSERT), sanitizers, tests
-#   profile speed analysis: sim flags + TN_PROFILE (timers)
-#   sim     real runs: full optimisation, no checks, no timers
+#   dev      correctness: TN_CHECKS (TN_ASSERT), sanitizers, tests
+#   profile  speed analysis: sim flags + TN_PROFILE (timers)
+#   sim      real runs: full optimisation, no checks, no timers
 
+set(TN_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+
+# ---------------------------------------------------------------- build mode
+
+# Without a preset: Debug gives the dev build, anything else the sim build.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(_tn_default_mode dev)
 else()
 	set(_tn_default_mode sim)
 endif()
+
 set(TN_BUILD_MODE ${_tn_default_mode} CACHE STRING "Tensor network build: dev, profile or sim")
 set_property(CACHE TN_BUILD_MODE PROPERTY STRINGS dev profile sim)
 if(NOT TN_BUILD_MODE MATCHES "^(dev|profile|sim)$")
@@ -17,38 +23,47 @@ if(NOT TN_BUILD_MODE MATCHES "^(dev|profile|sim)$")
 endif()
 message(STATUS "Tensor network build mode: ${TN_BUILD_MODE}")
 
+# ---------------------------------------------------------------- core library
+
 add_library(tn_core STATIC
-		core/src/build_info.cpp)
+	core/src/build_info.cpp
+)
 target_include_directories(tn_core PUBLIC core/include)
 target_link_libraries(tn_core PUBLIC common)
+
+# Timers: used by the profile build, and by the dev tests that check them.
 if(NOT TN_BUILD_MODE STREQUAL "sim")
-	# Timers: used by the profile build, and by the dev tests that check them.
 	target_sources(tn_core PRIVATE core/src/profile.cpp)
 endif()
 
+# ---------------------------------------------------------------- flags per build
+
 if(TN_BUILD_MODE STREQUAL "dev")
-	set(_tn_sanitize -fsanitize=address,undefined)
+	set(_tn_sanitizers -fsanitize=address,undefined)
 	target_compile_definitions(tn_core PUBLIC TN_CHECKS)
-	# assert() must stay live in dev even with a Release build type (it adds -DNDEBUG).
-	target_compile_options(tn_core PUBLIC -UNDEBUG)
-	target_compile_options(tn_core PUBLIC -O1 -g -fno-omit-frame-pointer ${_tn_sanitize})
-	target_link_options(tn_core PUBLIC ${_tn_sanitize})
+	# -UNDEBUG keeps assert() live even with a Release build type (which adds -DNDEBUG).
+	target_compile_options(tn_core PUBLIC -O1 -g -fno-omit-frame-pointer -UNDEBUG ${_tn_sanitizers})
+	target_link_options(tn_core PUBLIC ${_tn_sanitizers})
 else()
 	if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
-		set(_tn_arch -mcpu=native)
+		set(_tn_arch_flag -mcpu=native)
 	elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-		set(_tn_arch -march=native)
+		set(_tn_arch_flag -march=native)
 	endif()
 	target_compile_definitions(tn_core PUBLIC NDEBUG)
-	target_compile_options(tn_core PUBLIC -O3 -g ${_tn_arch})
+	target_compile_options(tn_core PUBLIC -O3 -g ${_tn_arch_flag})
 	if(TN_BUILD_MODE STREQUAL "profile")
 		target_compile_definitions(tn_core PUBLIC TN_PROFILE)
 	endif()
 endif()
 
+# ---------------------------------------------------------------- executables and tests
+
+# tn_sim: the simulation executable.
 add_executable(tn_sim sim/main.cpp)
 target_link_libraries(tn_sim PRIVATE tn_core)
 
+# Tests exist only in the dev build.
 if(TN_BUILD_MODE STREQUAL "dev")
 	add_subdirectory(dev/tests)
 endif()
