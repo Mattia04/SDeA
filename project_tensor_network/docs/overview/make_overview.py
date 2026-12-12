@@ -10,14 +10,13 @@ Design choices (see the decision log):
 - Writing: lead with the point, one idea per paragraph, define each technical term where it first
   appears, active voice, no Latin abbreviations.
 """
-import os
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "dev" / "style"))
 import tn_style as S  # noqa: E402  (palette, fonts, styles, building blocks)
-from tn_style import (BAND_H, COPPER, DARK, LTEAL, MARGIN, PAGE_H, PAGE_W, SAND, STONE, TEAL,  # noqa: E402
+from tn_style import (COPPER, DARK, LTEAL, MARGIN, PAGE_H, PAGE_W, TEAL,  # noqa: E402
                       TEXT_W, P, bullets, callout, caption, data_table, intro, lead, section, stat_tiles)
 from reportlab.lib.units import cm  # noqa: E402
 from reportlab.platypus import Image, KeepTogether, SimpleDocTemplate, Spacer  # noqa: E402
