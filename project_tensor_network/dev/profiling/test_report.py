@@ -46,9 +46,27 @@ def rules_fired(rows_):
     return {(f.rule, f.scope) for f in report.feedback(rows_)}
 
 
-def feedback_permute_share():
-    """Permute is 24 % of the dummy run, above the 20 % threshold."""
-    assert ("permute_share", "permute") in rules_fired(dummy)
+def renamed(rows_, prefix):
+    """Return a copy of the rows with every scope name, parents included, prefixed."""
+
+    def rename(name):
+        return name if name == "(top)" else prefix + name
+
+    return [
+        {
+            **row,
+            "scope": rename(row["scope"]),
+            "parents": "|".join(rename(parent) for parent in row["parents"].split("|")),
+        }
+        for row in rows_
+    ]
+
+
+def feedback_ignores_scope_names():
+    """The checks read only the numbers: renaming every scope changes nothing they report."""
+    original = rules_fired(dummy)
+    assert original, "the dummy profile should trigger some checks"
+    assert rules_fired(renamed(dummy, "x_")) == {(rule, "x_" + scope) for rule, scope in original}
 
 
 def feedback_fine_grained_scope():
@@ -62,7 +80,7 @@ def feedback_variability():
 
 
 def feedback_quiet_on_healthy_profile():
-    assert not {r for r, _ in rules_fired(rows)} & {"permute_share", "fine_grained", "variability"}
+    assert not {r for r, _ in rules_fired(rows)} & {"fine_grained", "variability"}
 
 
 def writes_pdf():
@@ -113,7 +131,7 @@ if __name__ == "__main__":
         shares_ranked,
         hotspots_cover_80_percent,
         hotspots_include_ties,
-        feedback_permute_share,
+        feedback_ignores_scope_names,
         feedback_fine_grained_scope,
         feedback_variability,
         feedback_quiet_on_healthy_profile,

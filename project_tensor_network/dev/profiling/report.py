@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a profile run into charts, written feedback and a styled PDF (docs/design.md §5).
+"""Turn a profile run into charts, automatic checks and a styled PDF (docs/design.md §5).
 
 Usage, from project_tensor_network/::
 
@@ -15,8 +15,11 @@ writes <dir>/report/:
 - per_call.png: time per call with its spread, and the timer-overhead zone
 
 Shares use *self* time (total time minus time in directly nested scopes), so they add up to
-100 % and nested scopes are never counted twice. Feedback comes from the rules in `feedback()`;
-their thresholds are all in THRESHOLDS.
+100 % and nested scopes are never counted twice.
+
+The report knows nothing about the engine: it never looks at what a scope is called, and its
+checks read only the numbers (shares, call counts, mean and spread per call). The checks are in
+`feedback()`; their thresholds are all in THRESHOLDS.
 """
 
 import csv
@@ -31,16 +34,12 @@ try:
 except ImportError as error:
     sys.exit(f"report.py: {error.name} is not installed (run `uv sync` in project_tensor_network)")
 
-# Tunable feedback thresholds, all in one place.
+# Tunable thresholds for the checks, all in one place. None of them depends on a scope name.
 THRESHOLDS = {
     # Hotspots: the smallest set of scopes, ranked by self time, that reaches this share.
     "hotspot_cumulative_share": 0.80,
-    # A single scope above this share is the biggest lever.
+    # A single scope above this share is reported as dominating the run.
     "dominant_share": 0.50,
-    # Transposes above this share: avoid them or reuse the output index order.
-    "permute_share": 0.20,
-    # Allocation above this share: the memory pool is not reusing buffers.
-    "alloc_share": 0.05,
     # Scopes shorter than this per call, with many calls, are distorted by the ~1 µs timer cost.
     "fine_grained_mean_s": 50e-6,
     "fine_grained_min_calls": 1000,
@@ -58,13 +57,13 @@ class ReportError(Exception):
 
 @dataclass(frozen=True)
 class Finding:
-    """One piece of automatic feedback about a scope."""
+    """One observation about a scope, drawn from its numbers only."""
 
-    rule: str  # rule identifier, such as "permute_share"
+    rule: str  # check identifier, such as "fine_grained"
     scope: str  # the scope the finding is about
-    severity: str  # "warning" (worth acting on) or "info"
+    severity: str  # "warning" (the measurement itself is unreliable) or "info"
     title: str  # one line
-    message: str  # what was measured and what to try
+    message: str  # what was measured
 
 
 # ---------------------------------------------------------------- reading and ranking
@@ -141,16 +140,14 @@ def percent(fraction: float) -> str:
     return f"{100 * fraction:.1f} %"
 
 
-# ---------------------------------------------------------------- feedback rules
+# ---------------------------------------------------------------- checks
 
 
 def feedback(rows: list[dict]) -> list[Finding]:
-    """Return the findings of every rule, warnings first, each with the numbers behind it."""
+    """Return the findings of every check, warnings first, each with the numbers behind it."""
     shares = dict(self_shares(rows))
     findings = _dominant_scope(rows)
     for row in rows:
-        findings += _transposes(row, shares[row["scope"]])
-        findings += _allocation(row, shares[row["scope"]])
         findings += _fine_grained(row)
         findings += _uneven_calls(row)
 
@@ -173,32 +170,7 @@ def _dominant_scope(rows: list[dict]) -> list[Finding]:
         f"Making {name} twice as fast would cut the whole run by {percent(share / 2)}, "
         "more than removing every scope outside the hotspots."
     )
-    return [Finding("dominant", name, "info", f"{name} is the biggest lever", message)]
-
-
-def _transposes(row: dict, share: float) -> list[Finding]:
-    threshold = THRESHOLDS["permute_share"]
-    if row["scope"] != "permute" or share <= threshold:
-        return []
-    message = (
-        f"permute is {percent(share)} of the time (threshold {percent(threshold)}). "
-        "Transposes only move data: keep each result in the index order the next contraction "
-        "needs, and skip permutes that are the identity."
-    )
-    return [
-        Finding("permute_share", "permute", "warning", "Transposes take a large share", message)
-    ]
-
-
-def _allocation(row: dict, share: float) -> list[Finding]:
-    threshold = THRESHOLDS["alloc_share"]
-    if row["scope"] != "alloc" or share <= threshold:
-        return []
-    message = (
-        f"alloc is {percent(share)} of the time (threshold {percent(threshold)}). "
-        "The memory pool should reuse freed buffers of the same size class."
-    )
-    return [Finding("alloc_share", "alloc", "warning", "Memory allocation is visible", message)]
+    return [Finding("dominant", name, "info", f"{name} dominates the run", message)]
 
 
 def _fine_grained(row: dict) -> list[Finding]:
@@ -208,8 +180,7 @@ def _fine_grained(row: dict) -> list[Finding]:
     name = row["scope"]
     message = (
         f"{row['count']:,} calls of {style.format_seconds(row['mean_s'])} on average. Each timed "
-        "scope costs about 1 µs, so this measurement is distorted. Time the caller instead and "
-        "remove this scope."
+        "scope costs about 1 µs, so the timer itself is a large part of what is measured here."
     )
     return [Finding("fine_grained", name, "warning", f"{name} is timed too finely", message)]
 
@@ -223,7 +194,7 @@ def _uneven_calls(row: dict) -> list[Finding]:
     name = row["scope"]
     message = (
         f"The standard deviation is {variation:.1f}× the mean over {row['count']:,} calls: "
-        "a few large calls probably dominate. Look at the biggest tensors first."
+        "the mean hides calls of very different length."
     )
     return [Finding("variability", name, "info", f"{name} calls are very uneven", message)]
 
@@ -346,7 +317,7 @@ def summary_sentence(rows: list[dict]) -> str:
     names = [f"<b>{name}</b>" for name in top]
     listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     return (
-        f"{percent(covered)} of the time is spent in {listed}. Optimise those first: "
+        f"{percent(covered)} of the time is spent in {listed}; "
         f"everything else together is {percent(1 - covered)} of the run."
     )
 
@@ -379,7 +350,7 @@ def write_markdown(rows: list[dict], findings: list[Finding], output: Path) -> N
             f"{row['count']} | {row['mean_s']:.3g} |"
         )
     rest = 1 - sum(shares[name] for name in top)
-    lines += ["", f"Optimise the top of this list first: the rest is {percent(rest)} of the time."]
+    lines += ["", f"The other scopes together are {percent(rest)} of the time."]
 
     lines += ["", "## Findings", ""]
     if findings:
@@ -418,7 +389,7 @@ def _feedback_callouts(findings: list[Finding]) -> list:
     from reportlab.platypus import Spacer
 
     if not findings:
-        return [style.paragraph("No automatic check fired: no scope crosses a threshold.")]
+        return [style.paragraph("No check fired: no scope crosses a threshold.")]
 
     callouts = []
     for finding in findings:
@@ -476,10 +447,10 @@ def write_pdf(rows: list[dict], findings: list[Finding], source: Path, output_di
             [
                 (style.format_seconds(total), "total measured time (sum of self times)"),
                 (f"{calls:,}", "timed calls"),
-                (f"{warnings} / {len(findings)}", "warnings / findings from the automatic checks"),
+                (f"{warnings} / {len(findings)}", "warnings / findings from the checks"),
             ]
         ),
-        *style.section("Feedback", "What to look at"),
+        *style.section("Checks", "What the numbers show"),
         *_feedback_callouts(findings),
         _figure_section(
             "Time",

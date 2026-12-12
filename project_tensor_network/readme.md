@@ -51,12 +51,13 @@ build/tn-profile/project_tensor_network/tn_sim --profile-out runs/my-run
 uv run --project project_tensor_network python project_tensor_network/dev/profiling/report.py runs/my-run
 ```
 
-This writes `runs/my-run/report/report.pdf`: a styled report with automatic feedback (hotspots,
-transposes or allocation taking too much time, scopes timed too finely, very uneven calls), the
-time breakdown, the call structure, the time per call and a table of all scopes. The same findings
-are in `report.md`, and each chart is also saved as a PNG. Times are *self* times: a scope's time
-minus the scopes nested inside it, so shares add up to 100 %. Thresholds for the feedback rules are
-in `THRESHOLDS` at the top of `report.py`.
+This writes `runs/my-run/report/report.pdf`: what uses the time, how (own work or nested scopes,
+time per call and its spread) and how many calls, plus a table of all scopes. The report never
+looks at scope names, so you can name scopes freely: its checks read only the numbers (one scope
+dominating the run, scopes timed so finely that the ~1 µs timer distorts them, very uneven calls).
+The same findings are in `report.md`, and each chart is also saved as a PNG. Times are *self* times:
+a scope's time minus the scopes nested inside it, so shares add up to 100 %. Thresholds for the
+checks are in `THRESHOLDS` at the top of `report.py`.
 
 To see an example without running the engine, use the dummy profile:
 
