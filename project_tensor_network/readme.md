@@ -51,10 +51,21 @@ build/tn-profile/project_tensor_network/tn_sim --profile-out runs/my-run
 uv run --project project_tensor_network python project_tensor_network/dev/profiling/report.py runs/my-run
 ```
 
-This writes `runs/my-run/report/report.md` (ranked hotspots) and `time_breakdown.png` (where the
-time goes). Times are *self* times: a scope's time minus the scopes nested inside it, so shares
-add up to 100 %. Later milestones add the roofline chart, cost-model check, memory timeline and
-bottleneck feedback.
+This writes `runs/my-run/report/report.pdf`: a styled report with automatic feedback (hotspots,
+transposes or allocation taking too much time, scopes timed too finely, very uneven calls), the
+time breakdown, the call structure, the time per call and a table of all scopes. The same findings
+are in `report.md`, and each chart is also saved as a PNG. Times are *self* times: a scope's time
+minus the scopes nested inside it, so shares add up to 100 %. Thresholds for the feedback rules are
+in `THRESHOLDS` at the top of `report.py`.
+
+To see an example without running the engine, use the dummy profile:
+
+```sh
+cd project_tensor_network
+uv run python dev/profiling/report.py dev/profiling/fixtures/dummy_run   # writes .../dummy_run/report/
+```
+
+All generated documents share one visual style, defined in `dev/style/tn_style.py`.
 
 ## Layout
 

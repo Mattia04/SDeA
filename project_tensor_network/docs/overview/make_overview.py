@@ -14,159 +14,22 @@ import os
 import sys
 from pathlib import Path
 
-os.environ.setdefault("MPLBACKEND", "Agg")
-import matplotlib.pyplot as plt
-from pypalettes import load_cmap
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import cm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table,
-                                TableStyle)
-
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "dev" / "style"))
+import tn_style as S  # noqa: E402  (palette, fonts, styles, building blocks)
+from tn_style import (BAND_H, COPPER, DARK, LTEAL, MARGIN, PAGE_H, PAGE_W, SAND, STONE, TEAL,  # noqa: E402
+                      TEXT_W, P, bullets, callout, caption, data_table, intro, lead, section, stat_tiles)
+from reportlab.lib.units import cm  # noqa: E402
+from reportlab.platypus import Image, KeepTogether, SimpleDocTemplate, Spacer  # noqa: E402
+
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "project_overview.pdf"
-
-# ---------------------------------------------------------------- palette
-DARK, TEAL, LTEAL, STONE, SAND, COPPER = (c[:7] for c in load_cmap("X33").colors)
-STONE_LIGHT = "#EEF0E8"  # STONE mixed with white, for zebra rows and tiles
-INK = "#1E2B30"          # body text: near-black with a hint of DARK
-
-
-def C(hex_):
-    return colors.HexColor(hex_)
-
-
-# ---------------------------------------------------------------- fonts
-def register_fonts():
-    avenir = "/System/Library/Fonts/Avenir Next.ttc"
-    charter = "/System/Library/Fonts/Supplemental/Charter.ttc"
-    try:
-        pdfmetrics.registerFont(TTFont("Sans", avenir, subfontIndex=7))       # Regular
-        pdfmetrics.registerFont(TTFont("Sans-Medium", avenir, subfontIndex=5))
-        pdfmetrics.registerFont(TTFont("Sans-Demi", avenir, subfontIndex=2))
-        pdfmetrics.registerFont(TTFont("Sans-Bold", avenir, subfontIndex=0))
-        pdfmetrics.registerFont(TTFont("Serif", charter, subfontIndex=0))
-        pdfmetrics.registerFont(TTFont("Serif-Italic", charter, subfontIndex=1))
-        pdfmetrics.registerFont(TTFont("Serif-Bold", charter, subfontIndex=3))
-        pdfmetrics.registerFont(TTFont("Serif-BoldItalic", charter, subfontIndex=2))
-        pdfmetrics.registerFontFamily("Serif", normal="Serif", bold="Serif-Bold",
-                                      italic="Serif-Italic", boldItalic="Serif-BoldItalic")
-        pdfmetrics.registerFontFamily("Sans", normal="Sans", bold="Sans-Demi",
-                                      italic="Sans", boldItalic="Sans-Demi")
-        return {"sans": "Sans", "sans_med": "Sans-Medium", "sans_demi": "Sans-Demi",
-                "sans_bold": "Sans-Bold", "serif": "Serif"}
-    except Exception:  # not on macOS: standard PDF fonts
-        return {"sans": "Helvetica", "sans_med": "Helvetica", "sans_demi": "Helvetica-Bold",
-                "sans_bold": "Helvetica-Bold", "serif": "Times-Roman"}
-
-
-F = register_fonts()
-
-# ---------------------------------------------------------------- styles
-PAGE_W, PAGE_H = A4
-MARGIN = 2.0 * cm
-TEXT_W = PAGE_W - 2 * MARGIN
-BAND_H = 6.2 * cm
-
-body = ParagraphStyle("body", fontName=F["serif"], fontSize=10.2, leading=14.6, textColor=C(INK),
-                      spaceAfter=6, alignment=TA_LEFT)
-lead = ParagraphStyle("lead", parent=body, fontSize=12.2, leading=17.5, textColor=C(DARK), spaceAfter=10)
-h2 = ParagraphStyle("h2", fontName=F["sans_demi"], fontSize=13.5, leading=17, textColor=C(DARK),
-                    spaceBefore=12, spaceAfter=1, keepWithNext=1)
-kicker = ParagraphStyle("kicker", fontName=F["sans_demi"], fontSize=7.6, leading=10, textColor=C(COPPER),
-                        spaceBefore=12, spaceAfter=0, keepWithNext=1)
-intro = ParagraphStyle("intro", parent=body, keepWithNext=1)
-bullet = ParagraphStyle("bullet", parent=body, leftIndent=13, bulletIndent=0, spaceAfter=3.5,
-                        bulletFontName=F["sans_bold"], bulletColor=C(TEAL))
-cell = ParagraphStyle("cell", fontName=F["serif"], fontSize=8.9, leading=11.6, textColor=C(INK))
-cell_head = ParagraphStyle("cellh", fontName=F["sans_demi"], fontSize=8.2, leading=10.5,
-                           textColor=colors.white)
-cell_key = ParagraphStyle("cellk", parent=cell, fontName=F["sans_med"], textColor=C(DARK))
-caption = ParagraphStyle("cap", fontName=F["sans"], fontSize=8, leading=10.5, textColor=C("#5A6A70"),
-                         spaceBefore=3, spaceAfter=4)
-stat_num = ParagraphStyle("statn", fontName=F["sans_bold"], fontSize=21, leading=24, textColor=C(TEAL))
-stat_txt = ParagraphStyle("statt", fontName=F["sans"], fontSize=8.4, leading=11, textColor=C(DARK))
-callout_style = ParagraphStyle("callout", parent=body, fontSize=10.4, leading=15, textColor=C(DARK),
-                               spaceAfter=0)
-
-
-def P(text, style=body):
-    return Paragraph(text, style)
-
-
-def bullets(*items):
-    return [Paragraph(t, bullet, bulletText="•") for t in items]
-
-
-def section(label, title):
-    """Small copper kicker above a dark heading, then a short sand rule."""
-    rule = Table([[""]], colWidths=[1.6 * cm], rowHeights=[2.2])
-    rule.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), C(SAND)),
-                              ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-    rule.hAlign = "LEFT"
-    rule.keepWithNext = 1
-    gap = Spacer(1, 6)
-    gap.keepWithNext = 1
-    return [P(label.upper(), kicker), P(title, h2), rule, gap]
-
-
-def callout(text):
-    t = Table([[P(text, callout_style)]], colWidths=[TEXT_W])
-    t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), C(STONE_LIGHT)),
-        ("LINEBEFORE", (0, 0), (0, -1), 3.2, C(COPPER)),
-        ("LEFTPADDING", (0, 0), (-1, -1), 12), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-        ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-    ]))
-    return t
-
-
-def stat_tiles(items):
-    gap = 0.35 * cm
-    w = (TEXT_W - 2 * gap) / 3
-    row = []
-    for number, text in items:
-        inner = Table([[P(number, stat_num)], [P(text, stat_txt)]], colWidths=[w - 0.5 * cm])
-        inner.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                   ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                                   ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
-        row += [inner, ""]
-    row = row[:-1]
-    t = Table([row], colWidths=[w, gap, w, gap, w])
-    style = [("VALIGN", (0, 0), (-1, -1), "TOP"),
-             ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-             ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 6)]
-    for col in (0, 2, 4):
-        style += [("BACKGROUND", (col, 0), (col, 0), C(STONE_LIGHT)),
-                  ("LINEABOVE", (col, 0), (col, 0), 2.4, C(TEAL))]
-    t.setStyle(TableStyle(style))
-    return t
-
-
-def data_table(rows, widths, key_col=True):
-    data = [[P(c, cell_head) for c in rows[0]]]
-    for r in rows[1:]:
-        data.append([P(c, cell_key if (key_col and i == 0) else cell) for i, c in enumerate(r)])
-    t = Table(data, colWidths=widths, repeatRows=1)
-    t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), C(DARK)),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, C(STONE_LIGHT)]),
-        ("LINEBELOW", (0, -1), (-1, -1), 1.0, C(SAND)),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
-    ]))
-    return t
 
 
 # ---------------------------------------------------------------- figure
 def figure(path: Path) -> None:
-    plt.rcParams["font.family"] = ["Avenir Next", "DejaVu Sans"]
+    plt = S.use_chart_style()
+    plt.rcParams["axes.grid"] = False
+    plt.rcParams["savefig.bbox"] = "standard"  # keep the 9.4 x 2.9 aspect the layout assumes
     fig, (a, b) = plt.subplots(1, 2, figsize=(9.4, 2.9), gridspec_kw={"width_ratios": [1.45, 1]})
     xs = [0, 1.5, 3]
     for x0, x1 in [(-0.9, -0.3), (0.3, 1.2), (1.8, 2.7), (3.3, 3.9)]:
@@ -198,59 +61,19 @@ def figure(path: Path) -> None:
 
 
 # ---------------------------------------------------------------- page decoration
+FOOTER = "Fast Tensor Network Contraction  ·  SDeA project proposal"
+
+
 def first_page(canvas, doc):
-    canvas.saveState()
-    canvas.setFillColor(C(DARK))
-    canvas.rect(0, PAGE_H - BAND_H, PAGE_W, BAND_H, stroke=0, fill=1)
-    canvas.setFillColor(C(TEAL))
-    canvas.rect(0, PAGE_H - BAND_H, PAGE_W, 0.18 * cm, stroke=0, fill=1)
-    canvas.setFillColor(C(SAND))
-    canvas.rect(0, PAGE_H - BAND_H - 0.08 * cm, PAGE_W * 0.33, 0.08 * cm, stroke=0, fill=1)
-    # network motif in the band
-    canvas.setStrokeColor(C(TEAL)); canvas.setLineWidth(1.1)
-    pts = [(PAGE_W - 5.2 * cm + dx * 1.15 * cm, PAGE_H - 1.6 * cm - dy * 1.15 * cm)
-           for dy in range(3) for dx in range(4)]
-    for k, (x, y) in enumerate(pts):
-        if k % 4 < 3: canvas.line(x, y, pts[k + 1][0], pts[k + 1][1])
-        if k + 4 < len(pts): canvas.line(x, y, pts[k + 4][0], pts[k + 4][1])
-    for k, (x, y) in enumerate(pts):
-        canvas.setFillColor(C(SAND) if k == 5 else C(LTEAL))
-        canvas.circle(x, y, 0.13 * cm, stroke=0, fill=1)
-    # text
-    x = MARGIN
-    canvas.setFillColor(C(SAND))
-    canvas.setFont(F["sans_demi"], 8.5)
-    canvas.drawString(x, PAGE_H - 1.75 * cm, "STRUTTURE DATI E ALGORITMI  ·  PROJECT PROPOSAL")
-    canvas.setFillColor(colors.white)
-    canvas.setFont(F["sans_bold"], 27)
-    canvas.drawString(x, PAGE_H - 3.05 * cm, "Fast Tensor Network")
-    canvas.drawString(x, PAGE_H - 4.1 * cm, "Contraction")
-    canvas.setFillColor(C(STONE))
-    canvas.setFont(F["sans"], 10.5)
-    canvas.drawString(x, PAGE_H - 5.05 * cm, "Polynomial-time algorithms for a problem that is NP-hard to solve exactly")
-    canvas.setFont(F["sans_med"], 9)
-    canvas.setFillColor(C(SAND))
-    canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 5.05 * cm, "Mattia Ballico")
-    footer(canvas, doc)
-    canvas.restoreState()
+    S.draw_header_band(canvas, "Strutture Dati e Algoritmi  ·  Project proposal",
+                       ["Fast Tensor Network", "Contraction"],
+                       "Polynomial-time algorithms for a problem that is NP-hard to solve exactly", "Mattia Ballico")
+    S.draw_footer(canvas, doc, FOOTER)
 
 
 def later_pages(canvas, doc):
-    canvas.saveState()
-    canvas.setFillColor(C(DARK))
-    canvas.rect(0, PAGE_H - 0.35 * cm, PAGE_W, 0.35 * cm, stroke=0, fill=1)
-    footer(canvas, doc)
-    canvas.restoreState()
-
-
-def footer(canvas, doc):
-    y = 1.05 * cm
-    canvas.setStrokeColor(C(SAND)); canvas.setLineWidth(0.6)
-    canvas.line(MARGIN, y + 0.35 * cm, PAGE_W - MARGIN, y + 0.35 * cm)
-    canvas.setFont(F["sans"], 7.5); canvas.setFillColor(C("#5A6A70"))
-    canvas.drawString(MARGIN, y, "Fast Tensor Network Contraction  ·  SDeA project proposal")
-    canvas.setFillColor(C(TEAL)); canvas.setFont(F["sans_demi"], 7.5)
-    canvas.drawRightString(PAGE_W - MARGIN, y, f"{doc.page}")
+    S.draw_top_strip(canvas)
+    S.draw_footer(canvas, doc, FOOTER)
 
 
 # ---------------------------------------------------------------- content
@@ -259,7 +82,7 @@ def build():
     figure(fig_path)
 
     story = [
-        Spacer(1, BAND_H - MARGIN + 0.5 * cm),
+        S.band_spacer(),
         P("We are building a C++ engine that computes with <b>tensor networks</b> as fast as possible. "
           "Its core is a set of <b>fast algorithms that choose the order of the work</b>: the same "
           "computation can cost millions of times less, or fit in memory at all, depending on that order.",
@@ -366,7 +189,7 @@ def build():
                 "algorithm design techniques of this course."),
     ]
 
-    doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
+    doc = SimpleDocTemplate(str(OUT), pagesize=(PAGE_W, PAGE_H), leftMargin=MARGIN, rightMargin=MARGIN,
                             topMargin=MARGIN, bottomMargin=1.9 * cm,
                             title="Fast Tensor Network Contraction: project proposal",
                             author="Mattia Ballico", subject="SDeA course project")

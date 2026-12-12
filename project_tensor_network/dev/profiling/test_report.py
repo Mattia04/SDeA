@@ -12,7 +12,9 @@ sys.path.insert(0, str(HERE))
 import report  # noqa: E402
 
 FIXTURE = HERE / "fixtures" / "nested"
+DUMMY = HERE / "fixtures" / "dummy_run"
 rows = report.load_profile(FIXTURE / "profile.csv")
+dummy = report.load_profile(DUMMY / "profile.csv")
 
 
 def run_report(directory: Path) -> subprocess.CompletedProcess:
@@ -31,6 +33,40 @@ def shares_ranked():
 
 def hotspots_cover_80_percent():
     assert report.hotspots(rows, 0.80) == ["gemm", "plan"]  # 60 % + 25 % = 85 %
+
+
+def rules_fired(rows_):
+    return {(f.rule, f.scope) for f in report.feedback(rows_)}
+
+
+def feedback_permute_share():
+    """permute is 24 % of the dummy run, above the 20 % threshold."""
+    assert ("permute_share", "permute") in rules_fired(dummy)
+
+
+def feedback_fine_grained_scope():
+    """cost_model: 200 000 calls of 2.5 us, so the ~1 us timer overhead distorts it."""
+    assert ("fine_grained", "cost_model") in rules_fired(dummy)
+
+
+def feedback_variability():
+    """permute: stddev / mean = 2.1 over 1500 calls."""
+    assert ("variability", "permute") in rules_fired(dummy)
+
+
+def feedback_quiet_on_healthy_profile():
+    assert not {r for r, _ in rules_fired(rows)} & {"permute_share", "fine_grained", "variability"}
+
+
+def writes_pdf():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        shutil.copy(DUMMY / "profile.csv", tmp / "profile.csv")
+        result = run_report(tmp)
+        assert result.returncode == 0, result.stderr
+        pdf = tmp / "report" / "report.pdf"
+        assert pdf.read_bytes().startswith(b"%PDF")
+        assert "cost_model" in (tmp / "report" / "report.md").read_text()
 
 
 def writes_outputs():
@@ -66,6 +102,7 @@ def missing_csv():
 
 if __name__ == "__main__":
     for test in (shares_sum_to_100, shares_ranked, hotspots_cover_80_percent,
-                 writes_outputs, empty_csv, missing_csv):
+                 feedback_permute_share, feedback_fine_grained_scope, feedback_variability,
+                 feedback_quiet_on_healthy_profile, writes_outputs, writes_pdf, empty_csv, missing_csv):
         test()
         print(f"ok  {test.__name__}")
