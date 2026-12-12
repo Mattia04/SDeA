@@ -47,11 +47,13 @@ in the other builds.
 
 ```sh
 cmake --build --preset tn-profile
-build/tn-profile/project_tensor_network/tn_sim --profile-out runs/my-run
-uv run --project project_tensor_network python project_tensor_network/dev/profiling/report.py runs/my-run
+build/tn-profile/project_tensor_network/tn_sim     # writes profiles/<date>_<time>/profile.csv
+uv run --project project_tensor_network python project_tensor_network/dev/profiling/report.py profiles/<date>_<time>
 ```
 
-This writes `runs/my-run/report/report.pdf`: what uses the time, how (own work or nested scopes,
+The profile build always writes its timings: by default to a new `profiles/<date>_<time>/` folder in
+the current directory (the path is printed), or to `--profile-out <dir>` if given. The report goes
+to `<dir>/report/report.pdf`: what uses the time, how (own work or nested scopes,
 time per call and its spread) and how many calls, plus a table of all scopes. The report never
 looks at scope names, so you can name scopes freely: its checks read only the numbers (one scope
 dominating the run, scopes timed so finely that the ~1 µs timer distorts them, very uneven calls).

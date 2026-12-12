@@ -5,3 +5,4 @@ cmake-build-release
 ex_binary_search_trees/tree.dot
 ex_binary_search_trees/plot_timings.py
 build/
+profiles/

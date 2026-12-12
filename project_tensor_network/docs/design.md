@@ -256,7 +256,7 @@ Root gets `CMakePresets.json` with `tn-dev`, `tn-profile` and `tn-sim` (CLion pi
 ### What is recorded (profile build)
 Every stage is timed with `common::StopWatch`: planning, permute, GEMM, allocation, slicing; plus
 counters: calls, FLOPs, bytes moved, peak live bytes. At exit `tn_sim` writes them to a CSV file
-(`--profile-out <dir>`), one row per scope, together with the run's metadata (workload, size, plan
+(`profiles/<date>_<time>/` by default, or `--profile-out <dir>`), one row per scope, together with the run's metadata (workload, size, plan
 algorithm, machine).
 
 ### The profiling report (generated, not hand-made)

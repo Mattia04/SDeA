@@ -3,8 +3,10 @@
 //
 // Options:
 //   --version            print the build mode
-//   --profile-out <dir>  profile build only: write <dir>/profile.csv with the timers at exit
+//   --profile-out <dir>  profile build only: where to write profile.csv with the timers at exit
+//                        (default: profiles/<date>_<time>/ in the current directory)
 //
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -23,6 +25,24 @@ namespace
 	}
 
 #if defined(TN_PROFILE)
+	/** @brief A new folder per run, profiles/<date>_<time>[_n], so runs never overwrite each other. */
+	std::filesystem::path default_profile_dir()
+	{
+		const std::time_t now = std::time(nullptr);
+		std::tm local{};
+		localtime_r(&now, &local);
+		char stamp[32];
+		std::strftime(stamp, sizeof(stamp), "%Y-%m-%d_%H-%M-%S", &local);
+
+		const std::filesystem::path base = std::filesystem::path("profiles") / stamp;
+		std::filesystem::path dir = base;
+		for (int n = 2; std::filesystem::exists(dir); ++n)
+		{
+			dir = base.string() + "_" + std::to_string(n);
+		}
+		return dir;
+	}
+
 	int write_profile(const std::filesystem::path& dir)
 	{
 		std::error_code ec;
@@ -34,6 +54,7 @@ namespace
 			return 1;
 		}
 		tn::profile::Registry::instance().write_csv(out);
+		std::cerr << "tn_sim: profile written to " << (dir / "profile.csv") << '\n';
 		return 0;
 	}
 #endif
@@ -67,7 +88,7 @@ int main(int argc, char** argv)
 
 	const int status = run();
 #if defined(TN_PROFILE)
-	if (!profile_dir.empty() && write_profile(profile_dir) != 0)
+	if (write_profile(profile_dir.empty() ? default_profile_dir() : profile_dir) != 0)
 	{
 		return 1;
 	}

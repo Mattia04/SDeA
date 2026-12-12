@@ -5,8 +5,8 @@ Usage, from project_tensor_network/::
 
     uv run python dev/profiling/report.py <dir>
 
-Reads <dir>/profile.csv (written by `tn_sim --profile-out <dir>` in the profile build) and
-writes <dir>/report/:
+Reads <dir>/profile.csv (written by `tn_sim` in the profile build, to profiles/<date>_<time>/
+by default) and writes <dir>/report/:
 
 - report.pdf: the report, in the project's visual style (dev/style/tn_style.py)
 - report.md: the same findings and hotspots as plain text
@@ -78,7 +78,7 @@ def load_profile(path: Path) -> list[dict]:
     path = Path(path)
     if not path.is_file():
         raise ReportError(
-            f"{path} not found (run tn_sim --profile-out <dir> in the profile build)"
+            f"{path} not found (the profile build of tn_sim writes profiles/<date>_<time>/)"
         )
 
     rows = []
