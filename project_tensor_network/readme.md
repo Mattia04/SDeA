@@ -29,6 +29,23 @@ build/tn-sim/project_tensor_network/tn_sim --version
 Configuring without a preset (CLion's default `cmake-build-debug`) gives the dev build for
 `Debug` and the sim build otherwise; override with `-DTN_BUILD_MODE=dev|profile|sim`.
 
+## Profiling
+
+Profiling uses the `tn-profile` build. Put `TN_PROFILE_SCOPE("name");` at the top of a block
+that does a whole operation (a contraction, a GEMM call, a planning run); it compiles to nothing
+in the other builds.
+
+```sh
+cmake --build --preset tn-profile
+build/tn-profile/project_tensor_network/tn_sim --profile-out runs/my-run
+python3 project_tensor_network/dev/profiling/report.py runs/my-run
+```
+
+This writes `runs/my-run/report/report.md` (ranked hotspots) and `time_breakdown.png` (where the
+time goes). Times are *self* times: a scope's time minus the scopes nested inside it, so shares
+add up to 100 %. Later milestones add the roofline chart, cost-model check, memory timeline and
+bottleneck feedback.
+
 ## Layout
 
 ```
