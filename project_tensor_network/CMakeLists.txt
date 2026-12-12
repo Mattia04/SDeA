@@ -29,6 +29,8 @@ endif()
 if(TN_BUILD_MODE STREQUAL "dev")
 	set(_tn_sanitize -fsanitize=address,undefined)
 	target_compile_definitions(tn_core PUBLIC TN_CHECKS)
+	# assert() must stay live in dev even with a Release build type (it adds -DNDEBUG).
+	target_compile_options(tn_core PUBLIC -UNDEBUG)
 	target_compile_options(tn_core PUBLIC -O1 -g -fno-omit-frame-pointer ${_tn_sanitize})
 	target_link_options(tn_core PUBLIC ${_tn_sanitize})
 else()

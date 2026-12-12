@@ -94,9 +94,28 @@ namespace
 		std::ostringstream out;
 		Registry::instance().write_csv(out);
 		const std::string s = out.str();
-		assert(s.starts_with("scope,parent,count,total_s,self_s,mean_s,stddev_s\n"));
+		assert(s.starts_with("scope,parents,count,total_s,self_s,mean_s,stddev_s\n"));
 		assert(s.find("\ninner,outer,1,") != std::string::npos);
-		assert(s.find("\nouter,,1,") != std::string::npos);
+		assert(s.find("\nouter,(top),1,") != std::string::npos);
+	}
+
+	void callee() { TN_PROFILE_SCOPE("callee"); }
+	void caller() { TN_PROFILE_SCOPE("caller"); callee(); }
+
+	// A scope reached from several places lists every parent; no single-parent cycle.
+	void test_parents_all_recorded()
+	{
+		Registry::instance().reset();
+		caller();                       // callee under caller; caller at top level
+		{
+			TN_PROFILE_SCOPE("top");
+			callee();                   // callee under top
+		}
+		std::ostringstream out;
+		Registry::instance().write_csv(out);
+		const std::string s = out.str();
+		assert(s.find("\ncallee,caller|top,2,") != std::string::npos);
+		assert(s.find("\ncaller,(top),1,") != std::string::npos);
 	}
 }
 
@@ -108,4 +127,5 @@ int main()
 	test_two_in_scope();
 	test_reset_keeps_entries();
 	test_csv();
+	test_parents_all_recorded();
 }

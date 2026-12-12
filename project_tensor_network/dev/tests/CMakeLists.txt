@@ -39,3 +39,10 @@ if(TN_PYTHON)
 	set_tests_properties(test_report PROPERTIES
 			ENVIRONMENT "MPLCONFIGDIR=${CMAKE_BINARY_DIR}/mplconfig;MPLBACKEND=Agg")
 endif()
+
+# TN_PROFILE_SCOPE must reject non-literal names at compile time.
+add_test(NAME test_profile_rejects_dynamic_name
+		COMMAND ${CMAKE_CXX_COMPILER} -std=c++23 -fsyntax-only -DTN_PROFILE
+		-I${PROJECT_SOURCE_DIR}/project_tensor_network/core/include -I${PROJECT_SOURCE_DIR}
+		${CMAKE_CURRENT_SOURCE_DIR}/compile_fail_dynamic_scope_name.cpp)
+set_tests_properties(test_profile_rejects_dynamic_name PROPERTIES WILL_FAIL TRUE)

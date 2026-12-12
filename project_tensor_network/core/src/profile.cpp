@@ -1,5 +1,6 @@
 #include "tn/profile.hpp"
 
+#include <algorithm>
 #include <iomanip>
 
 #include "tn/assert.hpp"
@@ -59,8 +60,10 @@ namespace tn::profile
 
 	void Registry::push(Entry& e)
 	{
-		if (e.parent == nullptr && !active_.empty() && active_.back() != &e)
-			e.parent = active_.back();
+		if (active_.empty())
+			e.top_level = true;
+		else if (std::ranges::find(e.parents, active_.back()) == e.parents.end())
+			e.parents.push_back(active_.back());
 		active_.push_back(&e);
 	}
 
@@ -77,10 +80,16 @@ namespace tn::profile
 		const auto old_flags = out.flags();
 		const auto old_precision = out.precision();
 		out << std::setprecision(9);
-		out << "scope,parent,count,total_s,self_s,mean_s,stddev_s\n";
+		out << "scope,parents,count,total_s,self_s,mean_s,stddev_s\n";
 		for (const auto& [name, e] : entries_)
 		{
-			out << name << ',' << (e.parent ? e.parent->name : std::string{}) << ','
+			std::vector<std::string_view> parents;
+			if (e.top_level) parents.emplace_back("(top)");
+			for (const Entry* p : e.parents) parents.emplace_back(p->name);
+			std::ranges::sort(parents);
+			out << name << ',';
+			for (std::size_t i = 0; i < parents.size(); ++i) out << (i ? "|" : "") << parents[i];
+			out << ','
 				<< e.watch.count() << ',' << e.watch.elapsed() << ','
 				<< e.watch.elapsed() - e.child_seconds << ','
 				<< e.watch.get_average() << ',' << e.watch.get_stddev() << '\n';

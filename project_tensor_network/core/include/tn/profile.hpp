@@ -5,7 +5,10 @@
 // - profile build (TN_PROFILE defined): active; results go to tn::profile::Registry.
 // - dev and sim builds: expands to nothing.
 //
-// Nesting: each name remembers the scope that was active the first time it ran (its parent).
+// The name must be a string literal (enforced): each use caches its entry on first run, so a
+// name computed at run time would silently record every call under the first name.
+//
+// Nesting: each name records every scope it ran inside (its parents; "(top)" = no scope).
 // When a scope ends, its duration is added to the active parent's child time, so
 // self time = total time - time spent in directly nested scopes. Reports use self time,
 // so shares never double-count. A name nested inside itself (recursion) is timed only by
@@ -33,9 +36,10 @@ namespace tn::profile
 	{
 		std::string name;
 		common::StopWatch watch;
-		int depth = 0;                  ///< Active (nested) scopes of this name right now.
-		double child_seconds = 0.0;     ///< Time spent in directly nested scopes.
-		const Entry* parent = nullptr;  ///< Scope active when this name first ran; nullptr = top level.
+		int depth = 0;                       ///< Active (nested) scopes of this name right now.
+		double child_seconds = 0.0;          ///< Time spent in directly nested scopes.
+		std::vector<const Entry*> parents;   ///< Every scope this name ran directly inside.
+		bool top_level = false;              ///< Has run with no enclosing scope.
 	};
 
 	/// Process-wide collection of scope statistics.
@@ -58,7 +62,8 @@ namespace tn::profile
 		void reset();
 
 		/// One header line, then one row per scope sorted by name:
-		/// scope,parent,count,total_s,self_s,mean_s,stddev_s (parent empty at top level).
+		/// scope,parents,count,total_s,self_s,mean_s,stddev_s, where parents lists the
+		/// enclosing scopes seen, sorted and '|'-separated, "(top)" meaning no enclosing scope.
 		void write_csv(std::ostream& out) const;
 
 		/// Used by ScopedTimer.
@@ -95,7 +100,7 @@ namespace tn::profile
 #if defined(TN_PROFILE)
 #define TN_PROFILE_SCOPE(name) \
 	static ::tn::profile::Entry& TN_PROFILE_CONCAT(tn_prof_entry_, __LINE__) = \
-		::tn::profile::Registry::instance().entry(name); \
+		::tn::profile::Registry::instance().entry("" name ""); /* "" "" : name must be a string literal */ \
 	const ::tn::profile::ScopedTimer TN_PROFILE_CONCAT(tn_prof_timer_, __LINE__){TN_PROFILE_CONCAT(tn_prof_entry_, __LINE__)}
 #else
 #define TN_PROFILE_SCOPE(name) static_cast<void>(0)

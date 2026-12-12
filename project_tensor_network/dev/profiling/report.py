@@ -25,7 +25,7 @@ THRESHOLDS = {
     "hotspot_cumulative_share": 0.80,
 }
 
-COLUMNS = ["scope", "parent", "count", "total_s", "self_s", "mean_s", "stddev_s"]
+COLUMNS = ["scope", "parents", "count", "total_s", "self_s", "mean_s", "stddev_s"]
 
 
 class ReportError(Exception):
@@ -46,7 +46,7 @@ def load_profile(path: Path) -> list[dict]:
             try:
                 rows.append({
                     "scope": raw["scope"],
-                    "parent": raw["parent"],
+                    "parents": raw["parents"],
                     "count": int(raw["count"]),
                     **{k: float(raw[k]) for k in ("total_s", "self_s", "mean_s", "stddev_s")},
                 })
