@@ -24,3 +24,5 @@ Newest last. Each entry: date — decision — why.
   proposes interfaces and tests, and reviews. Claude writes the infrastructure (design.md §8b).
 - 2026-12-12 — Build presets target only tensor network targets and the test preset runs only
   `test_*` — other exercises in this repository cannot break the tensor network build.
+- 2026-12-12 — Allowed libraries: BLAS/LAPACK; Armadillo only if strictly needed and sparingly.
+  Open: whether BLAS becomes the default GEMM instead of our own kernel.

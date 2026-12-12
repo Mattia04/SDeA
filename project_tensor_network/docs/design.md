@@ -93,8 +93,9 @@ Consequences:
   `std::thread` pool, which also works unchanged on Linux.
 - Lives in this repo as `project_tensor_network/`, added via `add_subdirectory` in the root
   `CMakeLists.txt`; reuses `common::StopWatch` (`common/timing.hpp`).
-- No third-party dependencies in the core. Vendor SDKs (Accelerate, Metal, CUDA) are used only
-  by **optional** backends (see 3.4).
+- Allowed libraries: **BLAS/LAPACK** (Accelerate on macOS, OpenBLAS or the vendor's on Linux);
+  **Armadillo** only if strictly needed, and sparingly. Nothing else in the core. Vendor SDKs
+  (Metal, CUDA) are used only by **optional** backends (see 3.4).
 
 ### Memory budget
 - The budget is never a compile-time constant. It is chosen at startup by a **memory profile**:
@@ -307,7 +308,8 @@ Rule: no optimisation is merged without a before/after profiling report.
 - *Rejected:* exact dynamic programming over subsets (O(3^n)) — exponential, against the course's
   aim; kept only as a ≤ 8-tensor oracle in tests.
 
-**GEMM.**
+**GEMM.** (to revisit: BLAS/LAPACK became allowed on 2026-12-12; whether BLAS replaces our own
+kernel as the default is an open decision)
 - *Chosen:* own blocked kernel + optional Accelerate for comparison.
 - *Rejected:* naive triple loop (50–100× slower; would hide every other effect).
 
