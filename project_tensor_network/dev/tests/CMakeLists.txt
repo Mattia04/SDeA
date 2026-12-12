@@ -14,3 +14,14 @@ function(tn_add_test name)
 endfunction()
 
 tn_add_test(test_build_info)
+tn_add_test(test_assert)
+
+# test_assert_fires must abort with file, line and message.
+add_executable(test_assert_fires test_assert_fires.cpp)
+add_dependencies(tn_tests test_assert_fires)
+target_link_libraries(test_assert_fires PRIVATE tn_core)
+add_test(NAME test_assert_fires
+		COMMAND ${CMAKE_COMMAND}
+		-DPROGRAM=$<TARGET_FILE:test_assert_fires>
+		"-DEXPECT=TN_ASSERT failed: false - expected failure at"
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/expect_abort.cmake)
