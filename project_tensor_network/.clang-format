@@ -3,7 +3,7 @@
 # tabs, braces on their own line, indented namespaces.
 BasedOnStyle: LLVM
 Language: Cpp
-Standard: c++20
+Standard: c++23
 UseTab: ForIndentation
 IndentWidth: 4
 TabWidth: 4

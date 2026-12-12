@@ -9,7 +9,7 @@ in [docs/decisions.md](docs/decisions.md).
 
 | Preset | Purpose | What is on |
 |---|---|---|
-| `tn-dev` | correctness | `TN_ASSERT` checks, sanitizers, tests |
+| `tn-dev` | correctness | `TN_ASSERT` checks, sanitizers, strict warnings, tests |
 | `tn-profile` | finding bottlenecks | sim optimisation + timers (`TN_PROFILE_SCOPE`) |
 | `tn-sim` | real simulations | full optimisation, nothing else |
 

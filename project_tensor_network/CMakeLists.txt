@@ -43,6 +43,17 @@ if(TN_BUILD_MODE STREQUAL "dev")
 	target_compile_definitions(tn_core PUBLIC TN_CHECKS)
 	# -UNDEBUG keeps assert() live even with a Release build type (which adds -DNDEBUG).
 	target_compile_options(tn_core PUBLIC -O1 -g -fno-omit-frame-pointer -UNDEBUG ${_tn_sanitizers})
+	# On top of the repository's -Wall -Wextra -Wpedantic (root CMakeLists.txt). Warnings only,
+	# never errors.
+	target_compile_options(tn_core PUBLIC
+		-Wconversion -Wsign-conversion # silent narrowing, signed/unsigned mixing (index bugs)
+		-Wshadow                       # a local hiding a member or an outer variable
+		-Wold-style-cast               # C casts: use static_cast and friends
+		-Wnon-virtual-dtor             # polymorphic class without a virtual destructor
+		-Woverloaded-virtual           # an overload hiding a base class virtual
+		-Wnull-dereference             # paths the optimiser proves dereference null
+		-Wdouble-promotion             # float silently promoted to double (metal backend)
+	)
 	target_link_options(tn_core PUBLIC ${_tn_sanitizers})
 else()
 	if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
