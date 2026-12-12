@@ -2,6 +2,5 @@ cmake-build-debug
 cmake-build-release
 .idea
 
-ex_binary_search_trees/binary_search_tree_test.cpp
 ex_binary_search_trees/tree.dot
 ex_binary_search_trees/plot_timings.py

@@ -6,6 +6,7 @@
 #include <cassert>
 
 using namespace std;
+using binary_search_tree::BinarySearchTree;
 
 
 int main()
