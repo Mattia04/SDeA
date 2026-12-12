@@ -54,7 +54,7 @@ Development-only workload (in `dev/bench`, not presented):
 - Polynomial-time ordering algorithms, compared on cost, quality and running time.
 - An executor that stays inside a fixed memory budget on an 8 GB machine.
 - Measurements that explain *where* time goes (ordering, permute, GEMM, allocation).
-- One core library, two builds: **dev** (tests, checks, profiling, notes) and **sim** (fast, silent).
+- One core library, three builds: **dev** (tests, checks, notes), **profile** (sim speed + timers and generated profiling reports) and **sim** (fast, silent).
 
 - Scale with the hardware: run fully on the 8 GB laptop, and use more RAM, cores and GPUs
   (Metal locally; CUDA or other on bigger machines) when they are available.
@@ -205,43 +205,87 @@ Backend: allocate / free (device memory, own budget) · copy to/from host
   data-free and polynomial.
 - Every backend is tested against the `cpu` backend in the dev build (tolerances widen for `float`).
 
-## 4. One core, two builds
+## 4. One core, three builds
 
-| | dev build | sim build |
-|---|---|---|
-| CMake preset | `tn-dev` (Debug) | `tn-sim` (Release) |
-| Flags | `-O1 -g -fsanitize=address,undefined` | `-O3 -mcpu=native -DNDEBUG` |
-| `TN_DEV` macro | defined | not defined |
-| `TN_ASSERT(cond)` / invariant checks | active | compile to nothing |
-| `TN_PROFILE_SCOPE(name)` counters | active | compile to nothing |
-| Targets built | core, tests, benchmarks, sim | core, sim only |
+Two independent switches: **checks** (correctness) and **timers** (speed). Dev timings are not
+trustworthy — sanitizers and `-O1` slow each piece down by a different factor — so timing is done
+in a build compiled exactly like sim.
 
-- The core source is identical in both builds; only macros differ. Checks are written so they have
+| | dev | profile | sim |
+|---|---|---|---|
+| CMake preset | `tn-dev` (Debug) | `tn-profile` (Release) | `tn-sim` (Release) |
+| `TN_BUILD_MODE` | `dev` | `profile` | `sim` |
+| Flags | `-O1 -g -fsanitize=address,undefined` | same as sim | `-O3 -mcpu=native -g -DNDEBUG` |
+| `TN_CHECKS`: `TN_ASSERT`, invariant checks | active | nothing | nothing |
+| `TN_PROFILE`: `TN_PROFILE_SCOPE` timers | nothing | active | nothing |
+| Counters (calls, FLOPs, bytes, peak memory) | active | active | nothing |
+| Targets built | core, tests, sim | core, sim, benchmarks, profiling report | core, sim |
+| Purpose | correctness | find bottlenecks | real runs |
+
+- `-mcpu=native` on arm64, `-march=native` on x86-64. `-g` adds debug symbols only (no change to the
+  generated code) so sampling profilers (Instruments Time Profiler on macOS, `perf` on Linux) can
+  read the sim binary directly — a second opinion that needs no code changes.
+- Counters are build-independent (same values in every build), so dev tests can check them, e.g.
+  "the executor did exactly the FLOPs the plan predicted". Only *times* are restricted to profile.
+- Timer overhead: `common::StopWatch` costs ~1 µs per scope, negligible as long as scopes wrap whole
+  operations (a contraction, a GEMM call, a planning run), never single instructions or inner loops.
+- The core source is identical in all builds; only macros differ. Checks are written so they have
   no side effects, so removing them cannot change results.
 - A dev-vs-sim consistency test runs the same network through both builds and compares outputs.
 - Developer notes (this file, decision log, profiling findings) live under `docs/`; nothing in
   `sim/` prints debug output.
+- A plain CMake configure without presets (CLion's default) picks `dev` for Debug and `sim` otherwise.
 
 ### Folder layout
 ```
 project_tensor_network/
   CMakeLists.txt
   core/            # the library: include/tn/*.hpp, src/*.cpp
-  sim/             # simulation executable (sim build entry point)
+  sim/             # simulation executable
   dev/
     tests/         # CTest executables (assert style, like ex_binary_search_trees)
     bench/         # benchmarks + plot scripts
+    profiling/     # profiling report generator (charts + bottleneck feedback)
   docs/            # design.md, decisions.md, profiling notes
 ```
-Root gets `CMakePresets.json` with `tn-dev` and `tn-sim` (CLion picks presets up).
+Root gets `CMakePresets.json` with `tn-dev`, `tn-profile` and `tn-sim` (CLion picks presets up).
 
 ## 5. Profiling, from day one
-Every stage is timed with `common::StopWatch` in the dev build: ordering time, permute time and
-bytes, GEMM time and FLOPs, allocation count, peak live bytes. Derived numbers:
-- achieved GFLOP/s of GEMM, achieved GB/s of permute (compare with machine peak),
-- predicted cost (cost model) vs measured time — validates that the cost model is worth optimising.
 
-Rule: no optimisation is merged without a before/after measurement.
+### What is recorded (profile build)
+Every stage is timed with `common::StopWatch`: planning, permute, GEMM, allocation, slicing; plus
+counters: calls, FLOPs, bytes moved, peak live bytes. At exit `tn_sim` writes them to a CSV file
+(`--profile-out <dir>`), one row per scope, together with the run's metadata (workload, size, plan
+algorithm, machine).
+
+### The profiling report (generated, not hand-made)
+`dev/profiling/report.py <dir>` turns that output into charts and written feedback, in
+`<dir>/report/`:
+
+Charts
+- **Time breakdown**: where the total time goes, per stage, sorted (bar chart with % share).
+- **Roofline**: each kernel's achieved GFLOP/s vs its arithmetic intensity (FLOPs per byte),
+  against the machine's memory-bandwidth and compute roofs. Shows at a glance whether a kernel
+  is limited by memory or by compute, and how far it is from the limit.
+- **Predicted vs measured**: cost-model FLOPs vs measured time per contraction (validates the
+  cost model the planners optimise).
+- **Memory timeline**: live bytes during execution vs the budget.
+
+Feedback (`report.md`), generated by rules, each with the numbers that triggered it:
+- Hotspots: the scopes that make up 80 % of the time, ranked.
+- Per kernel: memory-bound or compute-bound, and % of the relevant roof reached
+  (e.g. "GEMM reaches 22 % of compute peak → tune blocking").
+- Permute share above a threshold → "avoid transposes / reuse output order".
+- Allocation share above a threshold → "arena reuse is failing".
+- Weak predicted-vs-measured correlation → "cost model misleads the planners".
+- Peak memory close to budget → "slicing needed / will be needed at the next size".
+Thresholds live in one table at the top of the script so they can be tuned.
+
+### Machine calibration
+The roofs come from measuring the machine once: a STREAM-style copy (memory bandwidth) and the best
+available GEMM (compute peak), saved as `machine.json` per machine (laptop, big machine).
+
+Rule: no optimisation is merged without a before/after profiling report.
 
 ## 6. Correctness strategy (dev build only)
 - Brute-force nested-loop contraction as the oracle for TTGT on small random tensors.
@@ -253,9 +297,9 @@ Rule: no optimisation is merged without a before/after measurement.
 
 ## 7. Approaches considered
 
-**Two builds.**
-- *Chosen:* one core, compile-time switches, separate dev/sim targets. Fixes land in both; the two
-  builds cannot drift apart.
+**Builds.**
+- *Chosen:* one core, compile-time switches, three builds (dev, profile, sim). Fixes land in all;
+  the builds cannot drift apart. Profile exists because dev timings are not comparable to sim.
 - *Rejected:* two separate source trees — easier to read but they drift.
 
 **Ordering.**
@@ -274,9 +318,11 @@ Rule: no optimisation is merged without a before/after measurement.
   the project would be stuck.
 
 ## 8. Milestones
-1. Build skeleton: folders, presets, `TN_ASSERT`/`TN_PROFILE_SCOPE`, empty test passing in both builds.
+1. Build skeleton: three presets, `TN_ASSERT`, `TN_PROFILE_SCOPE` + CSV export, first version of the
+   profiling report (time breakdown chart + hotspot feedback).
 2. Symbolic layer: IndexSet, network, cost model, ContractionTree + naive/random ordering.
-3. Numeric layer: Tensor, arena, permute, own GEMM, TTGT + oracle tests; first profile.
+3. Numeric layer: Tensor, arena, permute, own GEMM, TTGT + oracle tests; machine calibration,
+   roofline and kernel feedback in the profiling report; first real profile.
 4. Greedy ordering; executor end to end; generators for 1D Ising, 2D Ising, circuits and the
    random-regular stress test, with their reference solvers (exact formulas, state vector) in `dev/`.
 5. Min-fill and recursive bisection; benchmark vs greedy.
