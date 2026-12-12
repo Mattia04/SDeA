@@ -26,3 +26,4 @@ Newest last. Each entry: date — decision — why.
   `test_*` — other exercises in this repository cannot break the tensor network build.
 - 2026-12-12 — Allowed libraries: BLAS/LAPACK; Armadillo only if strictly needed and sparingly.
   Open: whether BLAS becomes the default GEMM instead of our own kernel.
+- 2026-12-12 — Python tools run in a uv environment (pyproject.toml + uv.lock in project_tensor_network) — reproducible dependencies instead of whatever python3 is on PATH.

@@ -30,14 +30,17 @@ add_test(NAME test_assert_fires
 tn_add_test(test_profile)
 target_compile_definitions(test_profile PRIVATE TN_PROFILE)
 
-# Profiling report generator (Python). Uses the first python3 on PATH (the one you run the
-# report with, which has matplotlib); override with -DTN_PYTHON=/path/to/python3.
-find_program(TN_PYTHON NAMES python3 NO_CMAKE_PATH NO_CMAKE_SYSTEM_PATH NO_CMAKE_ENVIRONMENT_PATH)
-if(TN_PYTHON)
+# Profiling report generator (Python), run inside the project's uv environment
+# (project_tensor_network/pyproject.toml; `uv sync` creates it).
+find_program(TN_UV NAMES uv)
+if(TN_UV)
 	add_test(NAME test_report
-			COMMAND ${TN_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/../profiling/test_report.py)
+			COMMAND ${TN_UV} run --project ${PROJECT_SOURCE_DIR}/project_tensor_network
+			python ${CMAKE_CURRENT_SOURCE_DIR}/../profiling/test_report.py)
 	set_tests_properties(test_report PROPERTIES
 			ENVIRONMENT "MPLCONFIGDIR=${CMAKE_BINARY_DIR}/mplconfig;MPLBACKEND=Agg")
+else()
+	message(WARNING "uv not found: test_report is skipped (install uv, then `uv sync` in project_tensor_network)")
 endif()
 
 # TN_PROFILE_SCOPE must reject non-literal names at compile time.
