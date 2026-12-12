@@ -25,3 +25,7 @@ add_test(NAME test_assert_fires
 		-DPROGRAM=$<TARGET_FILE:test_assert_fires>
 		"-DEXPECT=TN_ASSERT failed: false - expected failure at"
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/expect_abort.cmake)
+
+# The dev build has timers off; this test turns them on for itself.
+tn_add_test(test_profile)
+target_compile_definitions(test_profile PRIVATE TN_PROFILE)

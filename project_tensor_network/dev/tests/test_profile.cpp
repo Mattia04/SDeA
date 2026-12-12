@@ -1,0 +1,111 @@
+// Timers (TN_PROFILE_SCOPE): counts, recursion, self time, CSV export.
+// Built in dev with TN_PROFILE defined privately, so the dev suite can exercise them.
+#include <cassert>
+#include <cmath>
+#include <sstream>
+#include <string>
+#include "common/timing.hpp"
+#include "tn/profile.hpp"
+
+using tn::profile::Registry;
+
+namespace
+{
+	void work() { TN_PROFILE_SCOPE("work"); }
+
+	void recurse(int depth)
+	{
+		TN_PROFILE_SCOPE("recurse");
+		if (depth > 0) recurse(depth - 1);
+	}
+
+	void spin(double seconds)
+	{
+		common::StopWatch w;
+		w.start();
+		while (w.elapsed_now() < seconds) {}
+	}
+
+	void test_counts()
+	{
+		Registry::instance().reset();
+		work();
+		work();
+		assert(Registry::instance().count("work") == 2);
+		assert(Registry::instance().count("unknown") == 0);
+		assert(Registry::instance().total_seconds("unknown") == 0.0);
+	}
+
+	// Only the outermost scope of a name times; inner ones must not end it early.
+	void test_profile_recursive()
+	{
+		Registry::instance().reset();
+		recurse(3);
+		assert(Registry::instance().count("recurse") == 1);
+	}
+
+	// Self time excludes directly nested scopes, so shares do not double-count.
+	void test_profile_self_time()
+	{
+		Registry::instance().reset();
+		{
+			TN_PROFILE_SCOPE("outer");
+			spin(0.002);
+			{
+				TN_PROFILE_SCOPE("inner");
+				spin(0.010);
+			}
+		}
+		const auto& r = Registry::instance();
+		assert(r.self_seconds("inner") == r.total_seconds("inner"));
+		assert(std::abs(r.self_seconds("outer") - (r.total_seconds("outer") - r.total_seconds("inner"))) < 1e-9);
+		assert(r.self_seconds("outer") < r.self_seconds("inner"));
+		assert(r.self_seconds("inner") >= 0.010);
+	}
+
+	void test_two_in_scope()
+	{
+		Registry::instance().reset();
+		{
+			TN_PROFILE_SCOPE("a");
+			TN_PROFILE_SCOPE("b");
+		}
+		assert(Registry::instance().count("a") == 1 && Registry::instance().count("b") == 1);
+	}
+
+	void test_reset_keeps_entries()
+	{
+		work();
+		Registry::instance().reset();
+		assert(Registry::instance().count("work") == 0);
+		work();
+		assert(Registry::instance().count("work") == 1);
+	}
+
+	void test_csv()
+	{
+		Registry::instance().reset();
+		{
+			TN_PROFILE_SCOPE("outer");
+			{
+				TN_PROFILE_SCOPE("inner");
+			}
+		}
+		std::ostringstream out;
+		Registry::instance().write_csv(out);
+		const std::string s = out.str();
+		assert(s.starts_with("scope,parent,count,total_s,self_s,mean_s,stddev_s\n"));
+		assert(s.find("\ninner,outer,1,") != std::string::npos);
+		assert(s.find("\nouter,,1,") != std::string::npos);
+	}
+}
+
+int main()
+{
+	test_counts();
+	test_profile_recursive();
+	test_profile_self_time();
+	test_two_in_scope();
+	test_reset_keeps_entries();
+	test_csv();
+}

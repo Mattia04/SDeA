@@ -21,6 +21,10 @@ add_library(tn_core STATIC
 		core/src/build_info.cpp)
 target_include_directories(tn_core PUBLIC core/include)
 target_link_libraries(tn_core PUBLIC common)
+if(NOT TN_BUILD_MODE STREQUAL "sim")
+	# Timers: used by the profile build, and by the dev tests that check them.
+	target_sources(tn_core PRIVATE core/src/profile.cpp)
+endif()
 
 if(TN_BUILD_MODE STREQUAL "dev")
 	set(_tn_sanitize -fsanitize=address,undefined)

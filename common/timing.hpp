@@ -84,6 +84,15 @@ namespace common
 		 */
 		[[nodiscard]] bool is_running() const {return running_;};
 		/**
+		 * @brief Returns the number of completed intervals.
+		 *
+		 * An interval is completed each time the stopwatch is stopped after being started.
+		 * Resetting the stopwatch sets the count back to zero.
+		 *
+		 * @return The number of completed intervals.
+		 */
+		[[nodiscard]] std::size_t count() const {return n_intervals_;};
+		/**
 		 * @brief Retrieves the mean elapsed time in seconds per interval.
 		 *
 		 * This method computes the average time in seconds across all intervals where
