@@ -363,7 +363,7 @@ state-vector simulation, not where they fail (so no "quantum supremacy" circuits
 
 - Grover's state always lives in a 2-dimensional subspace (uniform superposition and the marked
   item), so it has very little entanglement: as a tensor network it needs only bond dimension 2,
-  while the state vector needs 2^n numbers (n = 40 qubits: 16 TB in `double`).
+  while the state vector needs 2^n numbers (n = 40 qubits: about 8.8 TB in `double`).
 - Real gates only (H, X, multi-controlled Z), so `double` is enough.
 - Exact answer: after k iterations the marked item has probability sin²((2k+1)θ), sin θ = 2^(-n/2).
 - The multi-controlled Z is written as a chain of small tensors (bond dimension 2), not as a
