@@ -1,5 +1,6 @@
 //
-// main.cpp: tn_sim, the simulation executable. Silent unless asked (docs/design.md §4).
+// main.cpp: the program, built as tn_dev, tn_profile or tn_sim (one per build, docs/design.md §4).
+// Silent unless asked.
 //
 // Options:
 //   --version            print the build mode
@@ -10,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <string_view>
 
 #include "tn/build_info.hpp"
@@ -17,9 +19,15 @@
 
 namespace
 {
+	/** @brief The executable's name, which is its build: "tn_dev", "tn_profile" or "tn_sim". */
+	std::string program_name()
+	{
+		return "tn_" + std::string(tn::build_mode_name());
+	}
+
 	int run()
 	{
-		TN_PROFILE_SCOPE("tn_sim");
+		TN_PROFILE_SCOPE("tn_profile");
 		// Simulations are added in later milestones.
 		return 0;
 	}
@@ -50,11 +58,11 @@ namespace
 		std::ofstream out(dir / "profile.csv");
 		if (ec || !out)
 		{
-			std::cerr << "tn_sim: cannot write " << (dir / "profile.csv") << '\n';
+			std::cerr << program_name() << ": cannot write " << (dir / "profile.csv") << '\n';
 			return 1;
 		}
 		tn::profile::Registry::instance().write_csv(out);
-		std::cerr << "tn_sim: profile written to " << (dir / "profile.csv") << '\n';
+		std::cerr << program_name() << ": profile written to " << (dir / "profile.csv") << '\n';
 		return 0;
 	}
 #endif
@@ -68,21 +76,20 @@ int main(int argc, char** argv)
 		const std::string_view arg(argv[i]);
 		if (arg == "--version")
 		{
-			std::cout << "tn_sim (" << tn::build_mode_name() << ")\n";
+			std::cout << program_name() << " (" << tn::build_mode_name() << " build)\n";
 			return 0;
 		}
 		if (arg == "--profile-out" && i + 1 < argc)
 		{
 			if constexpr (!tn::profiling_enabled)
 			{
-				std::cerr << "tn_sim: --profile-out needs the profile build (this is "
-				          << tn::build_mode_name() << ")\n";
+				std::cerr << program_name() << ": --profile-out needs the profile build (tn_profile)\n";
 				return 2;
 			}
 			profile_dir = argv[++i];
 			continue;
 		}
-		std::cerr << "tn_sim: unknown option " << arg << '\n';
+		std::cerr << program_name() << ": unknown option " << arg << '\n';
 		return 2;
 	}
 

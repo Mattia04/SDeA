@@ -41,14 +41,14 @@
       "name": "tn-profile",
       "configurePreset": "tn-profile",
       "targets": [
-        "tn_sim_program"
+        "tn_program"
       ]
     },
     {
       "name": "tn-sim",
       "configurePreset": "tn-sim",
       "targets": [
-        "tn_sim_program"
+        "tn_program"
       ]
     },
     {

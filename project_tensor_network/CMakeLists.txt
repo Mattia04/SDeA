@@ -79,25 +79,30 @@ endif()
 
 # ---------------------------------------------------------------- executables and tests
 
-# The simulation program. The target is tn_sim_program so that the name tn_sim is free for the
-# target that builds the sim build; the executable itself is still called tn_sim.
-add_executable(tn_sim_program sim/main.cpp)
-set_target_properties(tn_sim_program PROPERTIES OUTPUT_NAME tn_sim)
-target_link_libraries(tn_sim_program PRIVATE tn_core)
+# The program (sim/main.cpp). Its executable is named after the build it belongs to: tn_dev,
+# tn_profile or tn_sim, so a binary always says which build it is. The target's own name,
+# tn_program, mentions no build. It goes to <build>/bin/: in the dev build a file
+# project_tensor_network/tn_dev would clash with the tn_dev target below (Ninja rejects that).
+add_executable(tn_program sim/main.cpp)
+set_target_properties(tn_program PROPERTIES
+	OUTPUT_NAME tn_${TN_BUILD_MODE}
+	RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+target_link_libraries(tn_program PRIVATE tn_core)
 
 # ---------------------------------------------------------------- targets for CLion and the command line
 
 # Five targets, defined in the dev build only (CLion loads the dev build):
-#   tn_dev       builds the dev build: core, tn_sim and the test programs
+#   tn_dev       builds the dev build: core, the tn_dev executable and the test programs
 #   tn_tests     builds the test programs and runs every test
-#   tn_profile   configures and builds the profile build (build/tn-profile)
-#   tn_sim       configures and builds the sim build (build/tn-sim)
+#   tn_profile   configures and builds the profile build: the tn_profile executable
+#   tn_sim       configures and builds the sim build: the tn_sim executable
 #   tn_buildall  all of the above, then the C++ and Python style checks
 # The profile and sim builds are separate CMake builds, driven through their presets, which live
 # in the repository root.
 if(TN_BUILD_MODE STREQUAL "dev")
 	add_custom_target(tn_dev)
-	add_dependencies(tn_dev tn_sim_program)
+	add_dependencies(tn_dev tn_program)
 
 	add_custom_target(tn_tests
 		COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} --output-on-failure -R "^test_"

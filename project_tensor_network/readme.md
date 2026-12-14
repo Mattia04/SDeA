@@ -21,24 +21,25 @@ default `Debug` profile or the `tn-dev` preset.
 
 | Target | What it does |
 |---|---|
-| `tn_dev` | builds the dev build: core, `tn_sim` and the test programs |
+| `tn_dev` | builds the dev build: core, the `tn_dev` executable and the test programs |
 | `tn_tests` | builds the test programs and runs every test |
-| `tn_profile` | configures and builds the profile build (`build/tn-profile`) |
-| `tn_sim` | configures and builds the sim build (`build/tn-sim`) |
+| `tn_profile` | configures and builds the profile build: the `tn_profile` executable |
+| `tn_sim` | configures and builds the sim build: the `tn_sim` executable |
 | `tn_buildall` | all of the above, then the C++ and Python style checks |
 
 Run `tn_buildall` before committing: code that only one build compiles (the profile-only parts of
-`tn_sim`) is compiled by it every time. From the command line:
+the program) is compiled by it every time. From the command line:
 
 ```sh
 cmake --preset tn-dev                          # once: configure the dev build
 cmake --build build/tn-dev --target tn_tests   # any of the five targets
 cmake --build --preset tn-buildall             # everything
-build/tn-sim/project_tensor_network/tn_sim --version
+build/tn-sim/bin/tn_sim --version
 ```
 
-The executable is called `tn_sim` in every build; its CMake target is `tn_sim_program`, so that the
-name `tn_sim` is left for the target that builds the sim build.
+Each build has one executable, named after it and placed in its `bin/` folder:
+`build/tn-dev/bin/tn_dev`, `build/tn-profile/bin/tn_profile`, `build/tn-sim/bin/tn_sim`. All three
+come from `sim/main.cpp` (CMake target `tn_program`).
 
 Configuring without a preset (CLion's default `cmake-build-debug`) gives the dev build for
 `Debug` and the sim build otherwise; override with `-DTN_BUILD_MODE=dev|profile|sim`.
@@ -61,7 +62,7 @@ in the other builds.
 
 ```sh
 cmake --build --preset tn-profile
-build/tn-profile/project_tensor_network/tn_sim     # writes profiles/<date>_<time>/profile.csv
+build/tn-profile/bin/tn_profile                    # writes profiles/<date>_<time>/profile.csv
 uv run --project project_tensor_network python project_tensor_network/dev/profiling/report.py profiles/<date>_<time>
 ```
 
@@ -100,7 +101,7 @@ uv run ruff format . && uv run ruff check .
 
 ```
 core/       the engine (include/tn/*.hpp, src/*.cpp)
-sim/        tn_sim, the simulation executable
+sim/        main.cpp, the program (tn_dev / tn_profile / tn_sim)
 dev/tests   tests (dev build only)
 dev/bench   benchmarks
 dev/profiling  profiling report generator
