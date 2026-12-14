@@ -51,6 +51,13 @@
       "targets": [
         "tn_sim"
       ]
+    },
+    {
+      "name": "tn-check",
+      "configurePreset": "tn-dev",
+      "targets": [
+        "tn_check"
+      ]
     }
   ],
   "testPresets": [

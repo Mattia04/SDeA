@@ -216,7 +216,7 @@ in a build compiled exactly like sim.
 |---|---|---|---|
 | CMake preset | `tn-dev` (Debug) | `tn-profile` (Release) | `tn-sim` (Release) |
 | `TN_BUILD_MODE` | `dev` | `profile` | `sim` |
-| Flags | `-O1 -g -fsanitize=address,undefined` + strict warnings (`-Wconversion`, `-Wshadow`, …) | same as sim | `-O3 -mcpu=native -g -DNDEBUG` |
+| Flags | `-O1 -g -fsanitize=address,undefined` + strict warnings (`-Wconversion`, `-Wshadow`, …) + standard library hardening | same as sim | `-O3 -mcpu=native -g -fno-omit-frame-pointer -DNDEBUG` |
 | `TN_CHECKS`: `TN_ASSERT`, invariant checks | active | nothing | nothing |
 | `TN_PROFILE`: `TN_PROFILE_SCOPE` timers | nothing | active | nothing |
 | Counters (calls, FLOPs, bytes, peak memory) | active | active | nothing |

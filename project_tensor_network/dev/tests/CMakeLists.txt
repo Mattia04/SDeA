@@ -38,6 +38,17 @@ add_test(NAME test_assert_fires
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/expect_abort.cmake
 )
 
+# An out-of-range std::span index must stop the dev build (standard library hardening), even
+# where the address sanitizer cannot see it. The message differs between libc++ and libstdc++;
+# both contain "size()".
+tn_add_executable(test_hardening_fires)
+add_test(NAME test_hardening_fires
+	COMMAND ${CMAKE_COMMAND}
+		-DPROGRAM=$<TARGET_FILE:test_hardening_fires>
+		"-DEXPECT=size()"
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/expect_abort.cmake
+)
+
 # TN_PROFILE_SCOPE must reject names that are not string literals, at compile time.
 add_test(NAME test_profile_rejects_dynamic_name
 	COMMAND ${CMAKE_CXX_COMPILER} -std=c++23 -fsyntax-only -DTN_PROFILE
