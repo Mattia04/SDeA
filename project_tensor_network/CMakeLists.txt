@@ -79,50 +79,69 @@ endif()
 
 # ---------------------------------------------------------------- executables and tests
 
-# tn_sim: the simulation executable.
-add_executable(tn_sim sim/main.cpp)
-target_link_libraries(tn_sim PRIVATE tn_core)
+# The simulation program. The target is tn_sim_program so that the name tn_sim is free for the
+# target that builds the sim build; the executable itself is still called tn_sim.
+add_executable(tn_sim_program sim/main.cpp)
+set_target_properties(tn_sim_program PROPERTIES OUTPUT_NAME tn_sim)
+target_link_libraries(tn_sim_program PRIVATE tn_core)
 
-# Tests exist only in the dev build.
+# ---------------------------------------------------------------- targets for CLion and the command line
+
+# Five targets, defined in the dev build only (CLion loads the dev build):
+#   tn_dev       builds the dev build: core, tn_sim and the test programs
+#   tn_tests     builds the test programs and runs every test
+#   tn_profile   configures and builds the profile build (build/tn-profile)
+#   tn_sim       configures and builds the sim build (build/tn-sim)
+#   tn_buildall  all of the above, then the C++ and Python style checks
+# The profile and sim builds are separate CMake builds, driven through their presets, which live
+# in the repository root.
 if(TN_BUILD_MODE STREQUAL "dev")
-	add_subdirectory(dev/tests)
-endif()
+	add_custom_target(tn_dev)
+	add_dependencies(tn_dev tn_sim_program)
 
-# ---------------------------------------------------------------- check everything
-
-# `cmake --build --preset tn-check` (from the repository root, after `cmake --preset tn-dev`):
-# builds and tests the dev build, configures and builds the profile and sim builds, and checks the
-# style of the C++ and Python code. Code that only one build compiles (the #if TN_PROFILE blocks)
-# is therefore compiled on every check.
-if(TN_BUILD_MODE STREQUAL "dev")
-	set(_tn_check_steps
-		COMMAND ${CMAKE_CTEST_COMMAND} --preset tn-dev
-		COMMAND ${CMAKE_COMMAND} --preset tn-profile
-		COMMAND ${CMAKE_COMMAND} --build --preset tn-profile
-		COMMAND ${CMAKE_COMMAND} --preset tn-sim
-		COMMAND ${CMAKE_COMMAND} --build --preset tn-sim
+	add_custom_target(tn_tests
+		COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${CMAKE_BINARY_DIR} --output-on-failure -R "^test_"
+		COMMENT "Running the tests"
+		USES_TERMINAL
+		VERBATIM
 	)
+
+	foreach(_tn_mode profile sim)
+		add_custom_target(tn_${_tn_mode}
+			COMMAND ${CMAKE_COMMAND} --preset tn-${_tn_mode}
+			COMMAND ${CMAKE_COMMAND} --build --preset tn-${_tn_mode}
+			WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+			COMMENT "Building the ${_tn_mode} build"
+			USES_TERMINAL
+			VERBATIM
+		)
+	endforeach()
+
+	# Tests exist only in the dev build; each test program is added to tn_dev and tn_tests.
+	add_subdirectory(dev/tests)
+
+	# tn_buildall: compiles all three builds (so code only one build compiles, such as the
+	# #if TN_PROFILE blocks, is compiled every time), runs the tests and checks the style.
+	set(_tn_style_checks)
 	if(TN_UV)
 		file(GLOB_RECURSE _tn_cpp_files CONFIGURE_DEPENDS
 			${TN_SOURCE_DIR}/core/*.hpp ${TN_SOURCE_DIR}/core/*.cpp
 			${TN_SOURCE_DIR}/sim/*.cpp ${TN_SOURCE_DIR}/dev/tests/*.cpp
 		)
 		set(_tn_uv_run ${TN_UV} run --project ${TN_SOURCE_DIR})
-		list(APPEND _tn_check_steps
+		set(_tn_style_checks
 			COMMAND ${_tn_uv_run} ruff check ${TN_SOURCE_DIR}
 			COMMAND ${_tn_uv_run} ruff format --check ${TN_SOURCE_DIR}
 			COMMAND ${_tn_uv_run} clang-format --dry-run --Werror ${_tn_cpp_files}
 		)
 	else()
-		message(WARNING "uv not found: tn_check skips the style checks")
+		message(WARNING "uv not found: tn_buildall skips the style checks")
 	endif()
-
-	add_custom_target(tn_check
-		${_tn_check_steps}
-		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} # the presets live in the repository root
-		COMMENT "Checking all three builds and the code style"
+	add_custom_target(tn_buildall
+		${_tn_style_checks}
+		COMMENT "Checking the code style"
 		USES_TERMINAL
 		VERBATIM
 	)
-	add_dependencies(tn_check tn_sim tn_tests)
+	add_dependencies(tn_buildall tn_dev tn_tests tn_profile tn_sim)
 endif()

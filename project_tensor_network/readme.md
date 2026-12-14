@@ -16,21 +16,29 @@ in [docs/decisions.md](docs/decisions.md).
 Timings are only meaningful in `tn-profile`: the dev build's checks slow every part down by a
 different amount.
 
+Five targets, which CLion shows as its run configurations. They exist in any dev build: CLion's
+default `Debug` profile or the `tn-dev` preset.
+
+| Target | What it does |
+|---|---|
+| `tn_dev` | builds the dev build: core, `tn_sim` and the test programs |
+| `tn_tests` | builds the test programs and runs every test |
+| `tn_profile` | configures and builds the profile build (`build/tn-profile`) |
+| `tn_sim` | configures and builds the sim build (`build/tn-sim`) |
+| `tn_buildall` | all of the above, then the C++ and Python style checks |
+
+Run `tn_buildall` before committing: code that only one build compiles (the profile-only parts of
+`tn_sim`) is compiled by it every time. From the command line:
+
 ```sh
-# dev: build and run the tests
-cmake --preset tn-dev && cmake --build --preset tn-dev && ctest --preset tn-dev
-
-# profile / sim
-cmake --preset tn-profile && cmake --build --preset tn-profile
-cmake --preset tn-sim && cmake --build --preset tn-sim
+cmake --preset tn-dev                          # once: configure the dev build
+cmake --build build/tn-dev --target tn_tests   # any of the five targets
+cmake --build --preset tn-buildall             # everything
 build/tn-sim/project_tensor_network/tn_sim --version
-
-# everything: dev build + tests, profile and sim builds, C++ and Python style
-cmake --preset tn-dev && cmake --build --preset tn-check
 ```
 
-Run `tn-check` before committing: code that only one build compiles (the profile-only parts of
-`tn_sim`) is compiled by it every time.
+The executable is called `tn_sim` in every build; its CMake target is `tn_sim_program`, so that the
+name `tn_sim` is left for the target that builds the sim build.
 
 Configuring without a preset (CLion's default `cmake-build-debug`) gives the dev build for
 `Debug` and the sim build otherwise; override with `-DTN_BUILD_MODE=dev|profile|sim`.
@@ -80,7 +88,7 @@ All generated documents share one visual style, defined in `dev/style/tn_style.p
 
 One convention per language, written down in [docs/style.md](docs/style.md) and enforced by
 tools: `.clang-format` for C++ (the style already used in this repository) and Ruff for Python
-(PEP 8). `cmake --build --preset tn-check` checks both; to fix the formatting:
+(PEP 8). `tn_buildall` checks both; to fix the formatting:
 
 ```sh
 cd project_tensor_network

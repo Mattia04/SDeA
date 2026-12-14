@@ -1,2 +1,3 @@
 .venv/
 dev/profiling/fixtures/*/report/
+__pycache__/

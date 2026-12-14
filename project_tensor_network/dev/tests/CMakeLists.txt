@@ -3,13 +3,12 @@
 # Every test name starts with "test_": the tn-dev test preset runs only those, so other
 # exercises in this repository cannot break or slow down this test suite.
 
-# tn_tests builds every test executable (the tn-dev build preset builds this target).
-add_custom_target(tn_tests)
-
-# tn_add_executable(name): builds <name>.cpp, links tn_core and adds it to tn_tests.
+# tn_add_executable(name): builds <name>.cpp and links tn_core. The program is built by tn_dev
+# and before tn_tests runs the tests (both targets are in ../../CMakeLists.txt).
 function(tn_add_executable name)
 	add_executable(${name} ${name}.cpp)
 	target_link_libraries(${name} PRIVATE tn_core)
+	add_dependencies(tn_dev ${name})
 	add_dependencies(tn_tests ${name})
 endfunction()
 

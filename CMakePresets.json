@@ -34,29 +34,28 @@
       "name": "tn-dev",
       "configurePreset": "tn-dev",
       "targets": [
-        "tn_sim",
-        "tn_tests"
+        "tn_dev"
       ]
     },
     {
       "name": "tn-profile",
       "configurePreset": "tn-profile",
       "targets": [
-        "tn_sim"
+        "tn_sim_program"
       ]
     },
     {
       "name": "tn-sim",
       "configurePreset": "tn-sim",
       "targets": [
-        "tn_sim"
+        "tn_sim_program"
       ]
     },
     {
-      "name": "tn-check",
+      "name": "tn-buildall",
       "configurePreset": "tn-dev",
       "targets": [
-        "tn_check"
+        "tn_buildall"
       ]
     }
   ],
