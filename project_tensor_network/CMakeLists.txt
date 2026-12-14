@@ -99,7 +99,8 @@ target_link_libraries(tn_program PRIVATE tn_core)
 #   tn_sim       configures and builds the sim build: the tn_sim executable
 #   tn_buildall  all of the above, then the C++ and Python style checks
 # The profile and sim builds are separate CMake builds, driven through their presets, which live
-# in the repository root.
+# in the repository root. CLion's run configurations, which build these targets and then run the
+# matching executable, are in the repository's .run/ folder.
 if(TN_BUILD_MODE STREQUAL "dev")
 	add_custom_target(tn_dev)
 	add_dependencies(tn_dev tn_program)

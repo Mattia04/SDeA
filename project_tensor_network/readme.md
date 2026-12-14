@@ -16,8 +16,19 @@ in [docs/decisions.md](docs/decisions.md).
 Timings are only meaningful in `tn-profile`: the dev build's checks slow every part down by a
 different amount.
 
-Five targets, which CLion shows as its run configurations. They exist in any dev build: CLion's
-default `Debug` profile or the `tn-dev` preset.
+CLion has four run configurations, shared in the repository's `.run/` folder:
+
+| Run configuration | Builds | Then runs |
+|---|---|---|
+| `TN build all` | `tn_buildall`: all three builds, every test, the style checks | nothing |
+| `TN dev` | the `tn_dev` executable only | `tn_dev` |
+| `TN profile` | the profile build (`tn_profile` target) | `tn_profile` |
+| `TN sim` | the sim build (`tn_sim` target) | `tn_sim` |
+
+The programs run from `project_tensor_network/`, so the profile build writes `profiles/` here.
+
+Behind them are five CMake targets. They exist in any dev build: CLion's default `Debug` profile
+or the `tn-dev` preset.
 
 | Target | What it does |
 |---|---|
